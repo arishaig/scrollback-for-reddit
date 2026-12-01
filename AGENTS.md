@@ -6,7 +6,7 @@ composer, header, room list and popups stay native.
 
 - **What it does:** `README.md` covers features, install, the data policy and
   verification status.
-- **How Reddit chat works inside:** `docs/FINDINGS.md`, reverse-engineered 2026-10-14.
+- **How Reddit chat works inside:** `docs/FINDINGS.md` (reverse-engineered notes).
   Read it before touching anything that talks to Reddit: the IndexedDB cache, the
   `/events` history API, reactions, threads, redactions, the shadow-DOM structure,
   routing, and how `rs-timeline-event` is hosted.
@@ -46,7 +46,7 @@ the global `SB` namespace. The content-script load order is the `js` list in
 
 | layer | files | role |
 |---|---|---|
-| pure logic | `lib/text.js`, `lib/events.js`, `lib/timeline.js`, `lib/analytics.js`, `lib/sun.js`, `lib/tz-coords.js`, `lib/snoomoji.js`, `lib/export.js` | folding and query parsing; raw event → index record; day index, calendar and link extraction (`findLinks` is the one link finder for rendering, search `has:link`, Links & media and Analytics: URLs plus bare `r/name` mentions, Reddit hosts flagged, subreddit read from `/r/<name>`); analytics aggregation (kinds over time, per sender, weekday × hour, reactions); sunrise/sunset (NOAA approximation) and the daylight window in local hours; time zone → city coordinates, **generated** by `scripts/gen-tz-coords.mjs` from the OS tz database (don't hand-edit); allowed reaction keys; JSON/CSV export records (the History popover saves them with a Blob + `<a download>` from the content script, verified in Chromium) |
+| pure logic | `lib/text.js`, `lib/events.js`, `lib/timeline.js`, `lib/analytics.js`, `lib/sun.js`, `lib/tz-coords.js`, `lib/snoomoji.js`, `lib/export.js` | folding and query parsing; raw event → index record; day index, calendar and link extraction (`findLinks` is the one link finder for rendering, search `has:link`, Links & media and Analytics: URLs plus bare `r/name` mentions, Reddit hosts flagged, subreddit read from `/r/<name>`); analytics aggregation (kinds over time, per sender, weekday × hour, reactions); sunrise/sunset (NOAA approximation) and the daylight window in local hours; time zone → city coordinates, **generated** by `scripts/gen-tz-coords.mjs` from the OS tz database (don't hand-edit); allowed reaction keys; JSON/CSV export records (the History popover saves them with a Blob + `<a download>` from the content script) |
 | storage | `lib/db.js` | the extension's own IndexedDB `scrollback-for-reddit`: messages, raw event JSON, users, rooms |
 | Reddit cache | `lib/reddit-store.js` | read-only reader of `reddit-chat-store` |
 | network | `lib/matrix-api.js` | history `/events`, reactions, redactions, using the app's token from localStorage `chat:access-token` |
@@ -100,20 +100,19 @@ the global `SB` namespace. The content-script load order is the `js` list in
 - Hosted `rs-timeline-event` must be `display: block` (`dom.js`). It defaults to inline in our
   rows, and Firefox resolves its absolutely positioned hover bar (`right: …`) against an inline
   split around block content as a zero-width box at the line start: the bar landed at x≈148–276,
-  under the room list, so it looked like it never appeared. Chromium doesn't care. Found with
-  Settings › Debugging (`hover bar drawn` log, `topmostAtBarCentre`).
+  under the room list, so it looked like it never appeared. Chromium doesn't care. Settings ›
+  Debugging (`hover bar drawn` log, `topmostAtBarCentre`) shows where the bar lands.
 - **Reddit's element leaks listeners.** On connect it synchronously adds listeners to the Matrix
   client, the room and its event object (the room's live one, shared by every element showing
   that message). On disconnect it leaves some behind (a client `"event"` listener, the event's
   `Event.replaced` / `Event.relationsCreated`). Each one keeps the detached element alive
   (~0.17 MB). We re-create elements on every scroll re-render and every reaction or redelivery
-  redraw, so hours of active chat piled up thousands of them (measured 2026-11-03: heap 21 → 102
-  MB after 2,000 re-creations).
+  redraw, so hours of active chat piled up thousands of them.
   - `bridge.js` `connectTracked` patches `addEventListener` **as an own property on just those
     three instances** during our synchronous `replaceChildren`, records what's added, and
     `sweepListeners` (500 ms attach loop) removes exactly those once the element is detached.
-    Checked live: these are per-element closures, never shared between elements or reused on
-    re-connect; heap stays flat, every detached element is collected, the hover bar still works.
+    These are per-element closures, never shared between elements or reused on re-connect, so
+    removing them is safe.
   - **Don't patch `EventTarget.prototype` globally** for this. A first version did; it also
     intercepted Reddit's DOM listeners (hover) and window ones, and in Firefox the hover bar
     stopped appearing and "Permission denied to access property 'apply'" errors showed up.
@@ -122,8 +121,7 @@ the global `SB` namespace. The content-script load order is the `js` list in
   - Moving our host re-connects every hosted element, which leaks again. `overlay.attach`
     brackets the move with `sb:host-move-start` and `sb:host-move-end` (synchronous DOM events,
     so they cross worlds). The bridge records the move the same way and releases what earlier
-    connects left behind, keeping any function that was re-added. Verified live: 50 moves leave
-    the client registry at its baseline.
+    connects left behind, keeping any function that was re-added.
   - The e2e fixture's fake element leaks onto its (fake) event the same way, and test 17 guards
     both paths.
 - Full reads of our own store (`getMessages`, `index.load`) cost 0.3–0.7 s at 60k messages.
@@ -175,8 +173,6 @@ npm run test:e2e    # headless Chromium on port 9333 against tests/fixture (synt
   chromium --remote-debugging-port=9222 --user-data-dir=$HOME/.cache/scrollback-test-profile \
     --load-extension=$PWD --disable-features=DisableLoadExtensionCommandLineSwitch https://www.reddit.com/chat
   ```
-  This proved that the unpacked extension loads and mounts, and that native upgrade
-  reaches `data-native="ready"`, on 2026-10-14.
 - Drive it with `tests/e2e/cdp.mjs`, for example `connect(9222, "reddit.com/chat")`.
 - `Page.navigate` to `/chat/room/<encoded test room id>` first.
 - Content scripts run in an isolated world, so `SB` is `undefined` from
