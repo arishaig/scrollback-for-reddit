@@ -210,12 +210,9 @@ npm run test:e2e    # headless Chromium on port 9333 against tests/fixture (synt
 
 ## Status and open items
 
-See README "Status".
-
-- Firefox is lint-clean but hasn't been run.
-- Read receipts are only checked via a proxy.
-- Large real chats (tens of thousands of messages) were tested by hand. After the
-  history download, scrolling was fast with no loading pauses and jumps worked. The
-  first full download is the slow part. Frame rate and long tasks were measured only
-  on synthetic data.
-- History download fetches thread replies too (`backfillThreads`, `parent=<root seq>`, per-root `room.threadSync`). Request shape is from Reddit's bundle; only the empty-thread response has been seen live.
+- Read receipts are only checked via a proxy (Reddit's hidden list stays laid out and
+  stuck to the bottom).
+- Shortcuts: tests inject keys straight into the page, so whether each browser lets the
+  page take over a key still needs a check by hand.
+- History download fetches thread replies too (`backfillThreads`, `parent=<root seq>`,
+  per-root `room.threadSync`). The request shape is from Reddit's bundle.
