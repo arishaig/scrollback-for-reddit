@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fixture chat</title>
+<style>html,body{margin:0;height:100%;font:14px system-ui;background:#fff}</style></head>
+<body>
+<span id="ready" hidden></span>
+<!-- Stands in for the Reddit bundle URLs the icon loader collects (never loaded: type=text/plain). -->
+<script type="text/plain" src="https://www.redditstatic.com/js/concat?prefix=en-US/&chunks=fixture"></script>
+<script>
+// SYNTHETIC fixture. Mimics Reddit chat's structure (rs-app > rs-room > rs-timeline /
+// rs-thread / rs-message-composer, <rs-history mode="memory">), its IndexedDB cache
+// (reddit-chat-store v1) and its homeserver (mocked in-page under /mock). No real data.
+const ROOM = "!fixture:reddit.com", OTHER = "!other:reddit.com";
+const ME = "@t2_me:reddit.com", SPAM = "@t2_spam:reddit.com";
+const PEOPLE = [["@t2_alice:reddit.com", "alice_r"], ["@t2_bob:reddit.com", "bob_builder"], ["@t2_cara:reddit.com", "cara_codes"], [ME, "me_myself"]];
+const WORDS = "pizza meetup tonight sushi deploy release bug fix café weekend hiking photo link plan budget".split(" ");
+const params = new URLSearchParams(location.search);
+const N = Number(params.get("n") || 3000);
+const CACHED = Number(params.get("cached") || 400); // Reddit only caches recent messages; the mock server has all N
+
+// --- mock extension messaging: the background's icon extraction ----------------------
+// Returns Reddit-style icons, one deliberately malicious, to exercise the content-side sanitizer.
+window.__iconRequests = [];
+window.chrome = Object.assign(window.chrome || {}, { runtime: { sendMessage: async (msg) => {
+  window.__iconRequests.push(msg);
+  return { icons: {
+    search: '<path d="M2 2h16v16H2z"></path>',
+    upload: '<path d="M10 2 2 18h16z"></path>',
+    close: '<path d="M1 1h1" onload="alert(1)"></path><script>alert(1)<\/script><a href="javascript:alert(1)"><path d="M3 3h1"></path></a><path clip-path="url(https://evil.example/x)" d="M5 5h1"></path><g clip-path="url(#a)"><path d="M7 7h1"></path></g><defs><clipPath id="a"><path d="M0 0h20v20H0z"></path></clipPath></defs>',
+  } };
+} } });
+try { localStorage.removeItem("brc:reddit-icons:v1"); } catch {}
+
+// --- fake token: {token: <jwt with aid>, expires} --------------------------------------
+const b64 = (o) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+localStorage.setItem("chat:access-token", JSON.stringify({ token: `${b64({ alg: "none" })}.${b64({ aid: "t2_me", sub: "x" })}.sig`, expires: Date.now() + 3600e3 }));
+
+// --- fake reddit-chat-store ------------------------------------------------------------
+function openDb() { return new Promise((res) => { const r = indexedDB.open("reddit-chat-store"); r.onsuccess = () => res(r.result); }); }
+function tx(db, stores, mode, fn) { return new Promise((res, rej) => { const t = db.transaction(stores, mode); fn(t); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+const rowOf = (ev) => {
+  const s = String(ev.seq_id); const [parent, seq] = s.includes(".") ? s.split(".") : ["", s];
+  return { room_id: ev.room_id, scope: "", parent_id: parent, seq_id: Number(seq), sender_id: ev.sender, content: ev };
+};
+async function putEvents(events) { const db = await openDb(); await tx(db, "room_timeline", "readwrite", (t) => { for (const e of events) t.objectStore("room_timeline").put(rowOf(e)); }); db.close(); }
+async function getEvent(eventId) {
+  const db = await openDb();
+  const all = await new Promise((res) => { const q = db.transaction("room_timeline").objectStore("room_timeline").getAll(); q.onsuccess = () => res(q.result); });
+  db.close(); const r = all.find((x) => x.content.event_id === eventId); return r && r.content;
+}
+
+let nextSeq = N + 1;
+function makeEvent(s, room = ROOM, extra = {}) {
+  const [sender] = s % 53 === 0 ? [SPAM] : PEOPLE[s % 4];
+  let content = { msgtype: "m.text", body: `Synthetic message #${s}: ${WORDS[s % WORDS.length]} ${WORDS[(s * 7) % WORDS.length]}` };
+  if (s % 17 === 0) content.body += " https://example.com/item/" + s;
+  if (s % 23 === 0) content.body += " https://www.reddit.com/r/" + ["AskReddit", "pics", "rust"][s % 3] + "/comments/" + s;
+  if (s % 115 === 0) content.body += " https://redd.it/x" + s;
+  if (s % 31 === 0) content.body += " also see r/" + ["selfhosted", "rust"][s % 2] + ".";
+  if (s % 23 === 0) content.body += "\nsecond line of a longer synthetic message.";
+  if (s % 41 === 0) content = { msgtype: "m.image", body: "Image", url: `mxc://reddit.com/img${s}`, info: { w: 480, h: s % 2 ? 270 : 640, mimetype: s % 3 ? "image/gif" : "image/png" }, "com.reddit.nsfw_image": s % 123 === 0, "com.reddit.blurred_url": `mxc://reddit.com/blur_img${s}` };
+  if (s % 71 === 0) content = { msgtype: "m.video", body: `clip${s}.mp4`, url: `mxc://reddit.com/vid${s}`, info: { w: 640, h: 360, mimetype: "video/mp4", thumbnail_url: `mxc://reddit.com/vidthumb${s}` } };
+  if (s % 83 === 0) content = { msgtype: "m.file", body: `notes${s}.pdf`, url: `mxc://reddit.com/file${s}`, info: { mimetype: "application/pdf" } };
+  const ev = { type: s % 59 === 0 ? "m.sticker" : "m.room.message", event_id: `$fx${s}`, room_id: room, sender, origin_server_ts: T0 + s * 15 * 60000 + Math.floor(s / 96) * 2 * 86400000, seq_id: String(s), content, unsigned: {}, ...extra };
+  if (ev.type === "m.sticker") ev.content = { body: "wave", url: `mxc://reddit.com/sticker${s}`, info: { w: 128, h: 128, mimetype: "image/png" } };
+  const rel = {};
+  if (s % 7 === 0) rel["m.annotation"] = [{ key: "7url39xga7081.gif", count: 1 + (s % 3) }, { key: "foyijyyga7081.gif", count: 1, ...(s % 14 === 0 ? { current_user_annotation_event_id: `$myreact${s}` } : {}) }];
+  if (s % 31 === 0) rel["m.thread"] = { count: 1 + (s % 4), latest_event: { origin_server_ts: ev.origin_server_ts + 600000 } };
+  if (Object.keys(rel).length) ev.unsigned["m.relations"] = rel;
+  return ev;
+}
+const T0 = Date.now() - N * 15 * 60000 - Math.floor(N / 96) * 2 * 86400000 - 3600e3;
+
+function seed() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open("reddit-chat-store", 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      db.createObjectStore("sync");
+      db.createObjectStore("account_data", { keyPath: ["room_id", "event_type"] });
+      db.createObjectStore("rooms", { keyPath: "room_id" });
+      db.createObjectStore("room_state", { keyPath: ["room_id", "event_type", "state_key"] }).createIndex("room_state@room_id", "room_id");
+      const tl = db.createObjectStore("room_timeline", { keyPath: ["room_id", "scope", "parent_id", "seq_id"] });
+      tl.createIndex("room_timeline@room_id|scope|parent_id|seq_id", ["room_id", "scope", "parent_id", "seq_id"], { unique: true });
+      tl.createIndex("room_timeline@room_id", "room_id");
+    };
+    r.onsuccess = () => {
+      const db = r.result, t = db.transaction(["rooms", "room_state", "room_timeline", "account_data"], "readwrite");
+      for (const room of [ROOM, OTHER]) t.objectStore("rooms").put({ room_id: room, membership: "join" });
+      t.objectStore("account_data").put({ room_id: "", event_type: "m.ignored_user_list", content: { type: "m.ignored_user_list", content: { ignored_users: { [SPAM]: {} } } } });
+      t.objectStore("room_state").put({ room_id: OTHER, event_type: "m.room.name", state_key: "", content: { type: "m.room.name", state_key: "", content: { name: "Hiking group" } } });
+      for (const [id, name] of PEOPLE) t.objectStore("room_state").put({ room_id: ROOM, event_type: "m.room.member", state_key: id, content: { type: "m.room.member", state_key: id, content: { membership: "join", displayname: name } } });
+      for (let s = Math.max(1, N - CACHED + 1); s <= N; s++) t.objectStore("room_timeline").put(rowOf(makeEvent(s)));
+      for (let s = 1; s <= 50; s++) t.objectStore("room_timeline").put(rowOf(makeEvent(s, OTHER, { event_id: `$other${s}` })));
+      t.oncomplete = () => { db.close(); resolve(); };
+      t.onerror = () => reject(t.error);
+    };
+  });
+}
+
+// --- mock homeserver (in-page fetch interception under /mock) ---------------------------
+const reactionsById = new Map();
+const realFetch = window.fetch.bind(window);
+window.__apiCalls = [];
+window.fetch = async (url, init = {}) => {
+  const u = new URL(url, location.href);
+  if (!u.pathname.startsWith("/mock/_matrix/client/v3/")) return realFetch(url, init);
+  const path = u.pathname.replace("/mock/_matrix/client/v3", "");
+  const body = init.body ? JSON.parse(init.body) : undefined;
+  window.__apiCalls.push({ method: init.method || "GET", path, body, auth: init.headers && init.headers.Authorization });
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+  let m;
+  if ((m = /^\/rooms\/([^/]+)\/send\/m\.reaction\/([^/]+)$/.exec(path))) {
+    const rel = body["m.relates_to"], id = `$react_${Date.now()}`;
+    reactionsById.set(id, rel);
+    setTimeout(async () => {
+      const ev = await getEvent(rel.event_id); if (!ev) return;
+      const rels = (ev.unsigned["m.relations"] = ev.unsigned["m.relations"] || {});
+      const list = (rels["m.annotation"] = rels["m.annotation"] || []);
+      let a = list.find((x) => x.key === rel.key); if (!a) list.push((a = { key: rel.key, count: 0 }));
+      a.count++; a.current_user_annotation_event_id = id; ev.unsigned["com.reddit.redelivered"] = true;
+      await putEvents([ev]);
+    }, 300);
+    return json({ event_id: id });
+  }
+  if ((m = /^\/rooms\/([^/]+)\/redact\/([^/]+)\/([^/]+)$/.exec(path))) {
+    const target = decodeURIComponent(m[2]);
+    setTimeout(async () => {
+      if (reactionsById.has(target) || target.startsWith("$myreact")) {
+        const r = reactionsById.get(target);
+        const evId = r ? r.event_id : `$fx${target.replace("$myreact", "")}`;
+        const ev = await getEvent(evId); if (!ev) return;
+        const list = ev.unsigned["m.relations"]["m.annotation"];
+        const a = list.find((x) => x.current_user_annotation_event_id === target);
+        if (a) { a.count--; delete a.current_user_annotation_event_id; }
+        ev.unsigned["m.relations"]["m.annotation"] = list.filter((x) => x.count > 0);
+        await putEvents([ev]);
+      } else {
+        const ev = await getEvent(target); if (!ev) return;
+        ev.content = {}; ev.unsigned.redacted_because = { type: "m.room.redaction" };
+        await putEvents([ev]);
+      }
+    }, 300);
+    return json({ event_id: `$redaction_${Date.now()}` });
+  }
+  if ((m = /^\/rooms\/([^/]+)\/events$/.exec(path))) {
+    // Reddit's history endpoint: seq anchor + before (anchor included), or the newest `before`.
+    const room = decodeURIComponent(m[1]), max = room === ROOM ? N : 50;
+    if (u.searchParams.has("parent")) {
+      // Thread history: `parent` is the root's seq; its replies are numbered 1..count.
+      const root = Number(u.searchParams.get("parent")), events = [];
+      for (let n = 1; n <= 1 + (root % 4) && room === ROOM && root % 31 === 0; n++) {
+        const ev = makeEvent(root * 10 + n, ROOM, { event_id: `$thr${root}_${n}`, seq_id: `${root}.${n}`, origin_server_ts: makeEvent(root).origin_server_ts + n * 60000 });
+        ev.content = { msgtype: "m.text", body: `Thread reply ${n} to #${root}`, "m.relates_to": { rel_type: "m.thread", event_id: makeEvent(root).event_id } };
+        ev.unsigned = {};
+        events.push(ev);
+      }
+      return json({ events, state: [] });
+    }
+    const before = Number(u.searchParams.get("before") || 100);
+    const hi = u.searchParams.has("seq") ? Number(u.searchParams.get("seq")) : max;
+    const lo = Math.max(1, u.searchParams.has("seq") ? hi - before : hi - before + 1);
+    const events = [];
+    for (let s = lo; s <= hi; s++) events.push(room === ROOM ? makeEvent(s) : makeEvent(s, OTHER, { event_id: `$other${s}` }));
+    await new Promise((r) => setTimeout(r, 20));
+    return json({ events, state: [] });
+  }
+  return json({ errcode: "M_UNRECOGNIZED" }, 404);
+};
+
+// --- fake Reddit components ------------------------------------------------------------
+class RsHistory extends HTMLElement {
+  navigate(path) { window.__navs = (window.__navs || []).concat(path); history.pushState(null, "", "/chat" + path); document.querySelector("rs-app").route(); }
+}
+customElements.define("rs-history", RsHistory);
+class Shadowed extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "open" }); } }
+// Fake Matrix client exposed the way Reddit's is (rs-timeline.roomController.matrix.client).
+// Its events are EventTargets that count the listeners they hold (window.__leakHeld), because the
+// fake message element leaks one onto its event on every connect, like Reddit's real one.
+window.__leakHeld = new Set();
+class FakeEvent extends EventTarget {
+  addEventListener(t, f, o) { window.__leakHeld.add(f); return super.addEventListener(t, f, o); }
+  removeEventListener(t, f, o) { window.__leakHeld.delete(f); return super.removeEventListener(t, f, o); }
+}
+const fakeClient = {
+  getRoom: (id) => ({ findEventById: () => null }),
+  getEventMapper: () => (raw) => Object.assign(new FakeEvent(), { getId: () => raw.event_id, getContent: () => raw.content, getSender: () => raw.sender, getRoomId: () => raw.room_id, raw }),
+};
+window.__forwarded = [];
+customElements.define("rs-timeline", class extends Shadowed {
+  constructor() { super(); this.roomController = { matrix: { client: fakeClient } }; }
+  connectedCallback() {
+    this.shadowRoot.innerHTML = `<rs-virtual-scroll-dynamic style="display:block;padding:16px;color:#888">native timeline (fixture)</rs-virtual-scroll-dynamic>`;
+    for (const t of ["open-delete-message-modal-event", "open-thread"]) this.addEventListener(t, (e) => window.__forwarded.push([t, e.detail && e.detail.getId && e.detail.getId()]));
+  }
+});
+// Fake native message element: renders the body; its "delete" button dispatches Reddit's event.
+customElements.define("rs-timeline-event", class extends Shadowed {
+  connectedCallback() {
+    this.event.addEventListener("fixture-event", () => this.compact); // never removed, like Reddit's
+    const ev = this.event, compact = this.compact;
+    this.shadowRoot.innerHTML = `<div class="native-row" style="padding:4px 16px;border-left:3px solid #6a6">${compact ? "" : "<b>native</b> "}<span></span> <button class="del">delete</button></div>`;
+    this.shadowRoot.querySelector("span").textContent = ev.getContent().body || "";
+    this.shadowRoot.querySelector(".del").onclick = () => this.dispatchEvent(new CustomEvent("open-delete-message-modal-event", { detail: ev, bubbles: true, composed: true }));
+    // Like Reddit's image controller: clicking an image opens a fixed, full-viewport preview inside this element.
+    if (ev.getContent().msgtype === "m.image") {
+      const img = document.createElement("img"); img.className = "pic"; img.style.cssText = "display:block;width:120px;height:80px;background:#88a;cursor:zoom-in";
+      img.onclick = () => { const p = document.createElement("div"); p.className = "preview"; p.style.cssText = "position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.8)"; p.onclick = () => p.remove(); this.shadowRoot.append(p); };
+      this.shadowRoot.querySelector(".native-row").append(img);
+    }
+  }
+});
+customElements.define("rs-thread", class extends Shadowed { connectedCallback() { this.shadowRoot.innerHTML = `<div style="padding:16px;background:#eef">native thread view (fixture) <button id="back">back</button></div>`; this.shadowRoot.getElementById("back").onclick = () => document.querySelector("rs-history").navigate(location.pathname.replace(/^\/chat/, "").replace(/\/event\/.*$/, "")); } });
+customElements.define("rs-message-composer", class extends Shadowed {
+  connectedCallback() {
+    this.shadowRoot.innerHTML = `<style>:host{display:block;position:relative;border-top:1px solid #ddd;padding:10px}textarea{width:80%;height:40px}
+      .dd{position:absolute;bottom:90px;left:10px;width:300px;height:260px;background:#ffe;border:2px solid #c90;z-index:10}</style>
+      <textarea placeholder="Message (fixture composer)"></textarea> <button id="gif">GIF</button><div class="dd" hidden>GIF dropdown (fixture)</div>`;
+    const ta = this.shadowRoot.querySelector("textarea");
+    this.shadowRoot.getElementById("gif").onclick = () => { const d = this.shadowRoot.querySelector(".dd"); d.hidden = !d.hidden; };
+    ta.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || !ta.value.trim()) return;
+      e.preventDefault();
+      const ev = { type: "m.room.message", event_id: `$sent${nextSeq}`, room_id: currentRoom(), sender: ME, origin_server_ts: Date.now(), seq_id: String(nextSeq++), content: { msgtype: "m.text", body: ta.value }, unsigned: {} };
+      ta.value = "";
+      setTimeout(() => putEvents([ev]), 300); // simulated sync write
+    });
+  }
+});
+const currentRoom = () => { const m = /^\/chat\/room\/([^/]+)/.exec(location.pathname); return m ? decodeURIComponent(m[1]) : null; };
+customElements.define("rs-room", class extends Shadowed {
+  connectedCallback() {
+    this.shadowRoot.innerHTML = `<style>:host{display:flex;flex-direction:column;height:100%}header{height:44px;border-bottom:1px solid #ddd;display:flex;align-items:center;padding:0 12px;font-weight:600}
+      rs-timeline{flex:1;display:flex}rs-thread{flex:1;display:flex}</style><header>Room header (fixture)</header><rs-timeline></rs-timeline><rs-message-composer></rs-message-composer>`;
+  }
+  showThread(on) {
+    const sr = this.shadowRoot, has = sr.querySelector("rs-thread");
+    if (on && !has) { sr.querySelector("rs-timeline").style.display = "none"; sr.querySelector("rs-timeline").insertAdjacentElement("afterend", document.createElement("rs-thread")); }
+    if (!on && has) { has.remove(); sr.querySelector("rs-timeline").style.display = ""; }
+  }
+});
+customElements.define("rs-app", class extends Shadowed {
+  connectedCallback() {
+    this.shadowRoot.innerHTML = `<style>:host{display:grid;grid-template-columns:300px 1fr;height:100vh}nav{border-right:1px solid #ddd;padding:12px}nav button{display:block;margin:6px 0}</style>
+      <nav><b>Rooms (fixture)</b><button data-r="${ROOM}">Fixture room</button><button data-r="${OTHER}">Hiking group</button></nav><rs-room></rs-room>`;
+    for (const b of this.shadowRoot.querySelectorAll("nav button")) b.onclick = () => document.querySelector("rs-history").navigate(`/room/${encodeURIComponent(b.dataset.r)}`);
+  }
+  route() { this.shadowRoot.querySelector("rs-room").showThread(/\/thread$/.test(location.pathname)); }
+});
+
+(async () => {
+  // Same scripts, same order as the extension: content scripts, then the page-world bridge.
+  const manifest = await (await fetch("/manifest.json")).json();
+  const SCRIPTS = manifest.content_scripts.flatMap((c) => c.js).map((f) => `/${f}`);
+  await new Promise((r) => { const d = indexedDB.deleteDatabase("better-reddit-chat"); d.onsuccess = d.onerror = r; });
+  await new Promise((r) => { const d = indexedDB.deleteDatabase("reddit-chat-store"); d.onsuccess = d.onerror = r; });
+  await seed();
+  document.body.insertAdjacentHTML("afterbegin", `<rs-history mode="memory"></rs-history><rs-app blockedusers=""></rs-app>`);
+  for (const src of SCRIPTS) {
+    await new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.body.append(s); });
+    if (src.endsWith("matrix-api.js")) BRC.HOMESERVER = location.origin + "/mock";
+  }
+  document.getElementById("ready").dataset.loaded = "1";
+})();
+</script>
+</body>
+</html>

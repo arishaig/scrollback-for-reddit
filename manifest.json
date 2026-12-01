@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "Scrollback for Reddit",
+  "version": "0.5.0",
+  "description": "Unofficial. Full-text search, a fast timeline with date and media navigation, and live reactions/threads for Reddit chat.",
+  "host_permissions": [
+    "https://matrix.redditspace.com/*",
+    "https://www.redditstatic.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.reddit.com/chat*"
+      ],
+      "js": [
+        "src/lib/text.js",
+        "src/lib/events.js",
+        "src/lib/db.js",
+        "src/lib/reddit-store.js",
+        "src/lib/matrix-api.js",
+        "src/lib/ingest.js",
+        "src/lib/search.js",
+        "src/lib/timeline.js",
+        "src/lib/analytics.js",
+        "src/lib/tz-coords.js",
+        "src/lib/sun.js",
+        "src/lib/snoomoji.js",
+        "src/lib/export.js",
+        "src/lib/live.js",
+        "src/lib/notify.js",
+        "src/content/views/dom.js",
+        "src/content/views/icons.js",
+        "src/content/views/timeline-view.js",
+        "src/content/views/search-view.js",
+        "src/content/views/media-view.js",
+        "src/content/views/analytics-view.js",
+        "src/content/mount.js",
+        "src/content/overlay.js",
+        "src/content/panel.js",
+        "src/content/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.reddit.com/chat*"
+      ],
+      "js": [
+        "src/page/bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{a50cb44e-7763-4617-91e9-07f018db0e01}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  }
+}

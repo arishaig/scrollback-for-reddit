@@ -1,0 +1,14 @@
+{
+  "name": "scrollback-for-reddit",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Browser extension: search and fast history for Reddit chat",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "package": "sh scripts/package.sh",
+    "test:e2e": "sh tests/e2e/run.sh"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.0.0"
+  }
+}
