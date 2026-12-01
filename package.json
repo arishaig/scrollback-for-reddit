@@ -1,6 +1,6 @@
 {
   "name": "scrollback-for-reddit",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "description": "Browser extension: search and fast history for Reddit chat",
   "scripts": {
