@@ -34,19 +34,11 @@ This writes:
 The two zips differ from the repository only by that manifest, so the archive contents can be
 compared directly with `src/`.
 
-## The one generated file
+## Data files
 
-`src/lib/tz-coords.js` (a time zone name → latitude/longitude table, used to estimate
-sunrise and sunset) is generated, and the generated file is committed. Regenerate it with:
-
-```sh
-node scripts/gen-tz-coords.mjs
-```
-
-It reads a pinned, public-domain copy of the IANA time zone database
-(`scripts/tzdata/zone1970.tab`, `zone.tab`, `tzdata.zi`, release 2026f) and writes
-`src/lib/tz-coords.js`. The output is byte-identical to the committed file. This step is not part
-of `npm run package`.
+`src/lib/tz-coords.js` is a plain, hand-readable data table (time zone name → latitude and
+longitude, used to estimate sunrise and sunset) taken from the public-domain IANA time zone
+database. It is not produced by any build step.
 
 ## Tests (optional)
 
