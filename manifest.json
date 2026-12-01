@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scrollback for Reddit",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Unofficial. Full-text search, a fast timeline with date and media navigation, and live reactions/threads for Reddit chat.",
   "host_permissions": [
     "https://matrix.redditspace.com/*",
