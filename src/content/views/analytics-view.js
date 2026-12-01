@@ -2,11 +2,11 @@
 // and reactions, with range / granularity / kind / sender filters. Charts are plain inline SVG
 // and HTML (no chart library). Colours are the dataviz reference palette, validated for these
 // surfaces: the categorical order is fixed per kind, so a filter never repaints a kind.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const { el } = BRC.ui;
-  const A = BRC.analytics;
+  const { el } = SB.ui;
+  const A = SB.analytics;
   const SVG_NS = "http://www.w3.org/2000/svg";
   const DAY = 86400000;
 
@@ -173,7 +173,7 @@
       const self = this.app.selfUserId();
       const counts = new Map();
       for (const r of this.rows) if (r.sender !== self) counts.set(r.sender, (counts.get(r.sender) || 0) + 1);
-      const options = BRC.ui.fromOptions(this.app, counts);
+      const options = SB.ui.fromOptions(this.app, counts);
       if (!options.some(([v]) => v === this.from)) this.from = "any";
       this.fromSelect.replaceChildren(...options.map(([v, label]) => el("option", { value: v, text: label, selected: v === this.from })));
     }
@@ -354,23 +354,23 @@
 
     // ---- daylight ---------------------------------------------------------------
 
-    // The device position when "precise location" is on (localStorage "brc:precise" + "brc:precise-loc" = "lat,lon",
-    // set from Settings), else a manual override ("brc:location" = "lat,lon"), else the time zone's city.
+    // The device position when "precise location" is on (localStorage "sb:precise" + "sb:precise-loc" = "lat,lon",
+    // set from Settings), else a manual override ("sb:location" = "lat,lon"), else the time zone's city.
     location() {
       let saved = null;
       try {
-        if (localStorage.getItem("brc:precise") === "on") {
-          const p = BRC.sun.parseLatLon(localStorage.getItem("brc:precise-loc"));
+        if (localStorage.getItem("sb:precise") === "on") {
+          const p = SB.sun.parseLatLon(localStorage.getItem("sb:precise-loc"));
           if (p) return { ...p, precise: true };
         }
       } catch { /* storage blocked */ }
-      try { saved = BRC.sun.parseLatLon(localStorage.getItem("brc:location")); } catch { /* storage blocked */ }
+      try { saved = SB.sun.parseLatLon(localStorage.getItem("sb:location")); } catch { /* storage blocked */ }
       if (saved) return { ...saved, manual: true };
-      return BRC.sun.locationFromTimeZone();
+      return SB.sun.locationFromTimeZone();
     }
 
     saveLocation(text) {
-      try { if (text == null) localStorage.removeItem("brc:location"); else localStorage.setItem("brc:location", text); } catch { /* storage blocked */ }
+      try { if (text == null) localStorage.removeItem("sb:location"); else localStorage.setItem("sb:location", text); } catch { /* storage blocked */ }
       this.daylightCache = null;
       this.render();
     }
@@ -380,14 +380,14 @@
       let lo = Infinity, hi = -Infinity;
       for (const r of rows) { if (r.ts < lo) lo = r.ts; if (r.ts > hi) hi = r.ts; }
       const key = [Math.floor(lo / DAY), Math.floor(hi / DAY), loc.lat, loc.lon].join();
-      if (!this.daylightCache || this.daylightCache.key !== key) this.daylightCache = { key, lo, hi, w: BRC.sun.daylightWindow(lo, hi, loc.lat, loc.lon) };
+      if (!this.daylightCache || this.daylightCache.key !== key) this.daylightCache = { key, lo, hi, w: SB.sun.daylightWindow(lo, hi, loc.lat, loc.lon) };
       return this.daylightCache;
     }
 
     locationLine(loc) {
       const form = el("form", { class: "an-loc", hidden: true, onsubmit: (e) => {
         e.preventDefault();
-        const v = BRC.sun.parseLatLon(input.value);
+        const v = SB.sun.parseLatLon(input.value);
         if (!v) { input.setCustomValidity("Enter latitude, longitude, e.g. 40.7, -74.0"); input.reportValidity(); return; }
         this.saveLocation(`${v.lat},${v.lon}`);
       } });
@@ -401,13 +401,13 @@
       return el("div", { class: "an-sub" }, where ? `Daylight ${where} · ` : "Daylight needs a location · ", toggle, form);
     }
 
-    // Settings › "Merge stretched words" (localStorage "brc:merge-stretched").
+    // Settings › "Merge stretched words" (localStorage "sb:merge-stretched").
     mergeStretched() {
-      try { return localStorage.getItem("brc:merge-stretched") === "on"; } catch { return false; }
+      try { return localStorage.getItem("sb:merge-stretched") === "on"; } catch { return false; }
     }
 
     stretchForms() {
-      try { return A.parseForms(localStorage.getItem("brc:stretch-forms")); } catch { return [...A.DEFAULT_FORMS]; }
+      try { return A.parseForms(localStorage.getItem("sb:stretch-forms")); } catch { return [...A.DEFAULT_FORMS]; }
     }
 
     heatmap(counted, rows) {
@@ -656,12 +656,12 @@
       const { byKey, received } = A.reactionStats(rows);
       if (!byKey.length) return el("section", { class: "an-card" }, el("h3", { text: "Reactions" }), el("div", { class: "an-sub", text: "No reactions on these messages." }));
       const list = (items, label, pick) => this.barList(items, label, "var(--k-message)", 8, undefined, pick);
-      const reactionQuery = (it) => { const info = BRC.snoomoji.get(it.key); return `reaction:${info ? info.name : it.key}`; };
+      const reactionQuery = (it) => { const info = SB.snoomoji.get(it.key); return `reaction:${info ? info.name : it.key}`; };
       const receivedQuery = (it) => `${it.sender === this.app.selfUserId() ? "from:me" : `from:${AnalyticsView.quoted(this.app.displayName(it.sender))}`} has:reaction`;
       const snoo = (it) => {
-        const info = BRC.snoomoji.get(it.key);
+        const info = SB.snoomoji.get(it.key);
         const name = info ? info.name.replace(/_/g, " ") : "reaction";
-        return el("div", { class: "an-name" }, el("img", { class: "snoo", src: BRC.snoomoji.url(it.key), alt: "", loading: "lazy" }), el("span", { text: name }));
+        return el("div", { class: "an-name" }, el("img", { class: "snoo", src: SB.snoomoji.url(it.key), alt: "", loading: "lazy" }), el("span", { text: name }));
       };
       const person = (it) => this.personLabel(it.sender);
       const total = byKey.reduce((n, r) => n + r.count, 0);
@@ -673,5 +673,5 @@
     }
   }
 
-  BRC.AnalyticsView = AnalyticsView;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.AnalyticsView = AnalyticsView;
+})(globalThis.SB || (globalThis.SB = {}));

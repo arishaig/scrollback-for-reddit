@@ -2,10 +2,10 @@
 // Reddit's room list, header and composer, and adds search, date and media
 // navigation. Fails safe: whenever the room view isn't recognized, it hides
 // and Reddit's own UI shows.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const { CSS, el } = BRC.ui;
+  const { CSS, el } = SB.ui;
 
   const OVERLAY_CSS = `
 .overlay { position: fixed; display: flex; flex-direction: column; overflow: hidden;
@@ -124,7 +124,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
     }
     return null;
   }
-  BRC.shortcuts = { SHORTCUTS, matchShortcut, keysText, formatCombo };
+  SB.shortcuts = { SHORTCUTS, matchShortcut, keysText, formatCombo };
 
   class Overlay {
     constructor(app) {
@@ -137,21 +137,21 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       this.pendingFocus = null;
       this.backfillAbort = null;
       this.build();
-      this.tracker = new BRC.RoomTracker((s, prev) => this.onRoomState(s, prev));
-      this.tracker.onTick = (s) => BRC.setNativeHidden(s.timeline, this.mode === "enhanced");
+      this.tracker = new SB.RoomTracker((s, prev) => this.onRoomState(s, prev));
+      this.tracker.onTick = (s) => SB.setNativeHidden(s.timeline, this.mode === "enhanced");
     }
 
     build() {
       // Custom tag + display:contents: adds no box to Reddit's layout and matches none of its styles.
-      this.host = document.createElement("brc-overlay");
-      this.host.id = "better-reddit-chat-overlay";
+      this.host = document.createElement("sb-overlay");
+      this.host.id = "scrollback-for-reddit-overlay";
       this.host.style.display = "contents";
       const root = this.host.attachShadow({ mode: "open" });
       root.append(el("style", { text: CSS + OVERLAY_CSS }));
 
-      this.timeline = new BRC.TimelineView(this.app, { actions: true, toast: (t) => this.toast(t) });
+      this.timeline = new SB.TimelineView(this.app, { actions: true, toast: (t) => this.toast(t) });
       this.status = el("span", { class: "status", role: "status" });
-      const { icon } = BRC.ui;
+      const { icon } = SB.ui;
       // Toolbar buttons show their shortcut in a tooltip (see initTips) instead of a title.
       const btn = (iconName, text, id, onclick) => {
         const s = byId.get(id);
@@ -170,8 +170,8 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       const toolbar = el("div", { class: "toolbar", role: "toolbar", "aria-label": "Chat tools" },
         this.searchBtn, this.dateBtn, this.mediaBtn, this.exportBtn, this.analyticsBtn, this.status, el("span", { class: "spacer" }), this.helpBtn, this.settingsBtn, this.nativeBtn);
 
-      this.search = new BRC.SearchView(this.app, { onPick: (doc) => this.pick(doc) });
-      this.media = new BRC.MediaView(this.app, { onPick: (rec) => { this.closeDrawer(); this.timeline.scrollToEvent(rec.eventId); } });
+      this.search = new SB.SearchView(this.app, { onPick: (doc) => this.pick(doc) });
+      this.media = new SB.MediaView(this.app, { onPick: (rec) => { this.closeDrawer(); this.timeline.scrollToEvent(rec.eventId); } });
       this.drawerTitle = el("h2");
       this.drawerBody = el("div", { style: { display: "flex", flexDirection: "column", flex: "1", minHeight: "0" } });
       this.drawer = el("div", { class: "drawer", hidden: true, role: "dialog" },
@@ -195,31 +195,31 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
         el("div", { class: "row" }, this.backfillAll, this.backfillCancel),
         this.progress);
 
-      this.notifyToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "brc-notify" });
+      this.notifyToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "sb-notify" });
       this.notifyToggle.checked = this.notifyOn;
       this.notifyToggle.addEventListener("change", () => this.setNotify(this.notifyToggle.checked));
-      this.previewToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "brc-preview" });
+      this.previewToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "sb-preview" });
       this.previewToggle.checked = this.notifyPreview;
       this.previewToggle.addEventListener("change", () => { this.notifyPreview = this.previewToggle.checked; });
       this.notifyNote = el("div", { class: "hint set-note", hidden: true });
-      this.preciseToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "brc-precise" });
+      this.preciseToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "sb-precise" });
       this.preciseToggle.checked = this.preciseOn;
       this.preciseToggle.addEventListener("change", () => this.setPrecise(this.preciseToggle.checked));
       this.preciseNote = el("div", { class: "hint set-note", hidden: true });
-      this.stretchToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "brc-stretch" });
-      try { this.stretchToggle.checked = localStorage.getItem("brc:merge-stretched") === "on"; } catch { /* storage blocked */ }
+      this.stretchToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "sb-stretch" });
+      try { this.stretchToggle.checked = localStorage.getItem("sb:merge-stretched") === "on"; } catch { /* storage blocked */ }
       this.stretchToggle.addEventListener("change", () => {
-        try { localStorage.setItem("brc:merge-stretched", this.stretchToggle.checked ? "on" : "off"); } catch { /* storage blocked */ }
+        try { localStorage.setItem("sb:merge-stretched", this.stretchToggle.checked ? "on" : "off"); } catch { /* storage blocked */ }
         this.stretchForms.hidden = !this.stretchToggle.checked;
         if (!this.analyticsPanel.hidden) this.refreshAnalytics();
       });
       // Fixed spellings: every stretch of one of these counts as the word itself ("mm", "mmmmmm" → "mmm").
       const saveForms = (list) => {
-        try { localStorage.setItem("brc:stretch-forms", JSON.stringify(list)); } catch { /* storage blocked */ }
+        try { localStorage.setItem("sb:stretch-forms", JSON.stringify(list)); } catch { /* storage blocked */ }
         drawForms();
         if (!this.analyticsPanel.hidden) this.refreshAnalytics();
       };
-      const forms = () => { try { return BRC.analytics.parseForms(localStorage.getItem("brc:stretch-forms")); } catch { return [...BRC.analytics.DEFAULT_FORMS]; } };
+      const forms = () => { try { return SB.analytics.parseForms(localStorage.getItem("sb:stretch-forms")); } catch { return [...SB.analytics.DEFAULT_FORMS]; } };
       const formList = el("div", { class: "forms" });
       const formInput = el("input", { type: "text", placeholder: "Add a word, e.g. hmm", maxlength: "30", "aria-label": "Add a word", spellcheck: "false" });
       const formNote = el("div", { class: "hint", hidden: true });
@@ -246,7 +246,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
           el("span", { class: "hint", text: "Every stretch of these letters counts as the word itself: “mm” and “mmmmmm” count as “mmm”. Repeated syllables count too: “haha” takes “hahahahaha” and “ahaha”, “lol” takes “lolol”." }),
           formList,
           el("span", { class: "form-add" }, formInput, el("button", { type: "button", text: "Add", onclick: addForm }),
-            el("button", { type: "button", text: "Reset", onclick: () => saveForms(BRC.analytics.DEFAULT_FORMS) })),
+            el("button", { type: "button", text: "Reset", onclick: () => saveForms(SB.analytics.DEFAULT_FORMS) })),
           formNote));
       drawForms();
       // Debugging: console logs for diagnosing slowness and hover problems (numbers, tag names and
@@ -254,21 +254,21 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       // Both are read when the page loads, so they apply after a reload.
       const flag = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
       const setFlag = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* storage blocked */ } };
-      this.debugToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "brc-debug" });
-      this.debugToggle.checked = flag("brc:debug") === "on";
-      this.leakfixToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "brc-leakfix-off" });
-      this.leakfixToggle.checked = flag("brc:leakfix") === "off";
+      this.debugToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "sb-debug" });
+      this.debugToggle.checked = flag("sb:debug") === "on";
+      this.leakfixToggle = el("input", { type: "checkbox", class: "switch", role: "switch", id: "sb-leakfix-off" });
+      this.leakfixToggle.checked = flag("sb:leakfix") === "off";
       this.debugNote = el("div", { class: "hint set-note", text: "Reload the page to apply.", hidden: true });
       const leakfixRow = () => this.leakfixToggle.closest("label");
       this.debugToggle.addEventListener("change", () => {
         const on = this.debugToggle.checked;
-        setFlag("brc:debug", on ? "on" : null);
-        if (!on) { setFlag("brc:leakfix", null); this.leakfixToggle.checked = false; }
+        setFlag("sb:debug", on ? "on" : null);
+        if (!on) { setFlag("sb:leakfix", null); this.leakfixToggle.checked = false; }
         leakfixRow().hidden = !on;
         this.debugNote.hidden = false;
       });
       this.leakfixToggle.addEventListener("change", () => {
-        setFlag("brc:leakfix", this.leakfixToggle.checked ? "off" : null);
+        setFlag("sb:leakfix", this.leakfixToggle.checked ? "off" : null);
         this.debugNote.hidden = false;
       });
       const setting = (input, title, desc, cls = "") => el("label", { class: `set ${cls}`.trim(), for: input.id },
@@ -312,7 +312,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
         el("dl", {}, ...SHORTCUTS.flatMap((sc) => [el("dt", {}, ...(sc.fixed ? [sc.fixed] : sc.combos.map(formatCombo)).map((k) => el("kbd", { text: k }))), el("dd", { text: sc.label })])));
       this.shortcutList.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.shortcutList.hidden = true; } });
 
-      this.analytics = new BRC.AnalyticsView(this.app, {
+      this.analytics = new SB.AnalyticsView(this.app, {
         onPickTime: (ts) => { this.closeAnalytics(); this.timeline.scrollToTime(ts); },
         onSearch: (query) => { this.search.setQuery(query); this.openDrawer("search"); },
       });
@@ -432,7 +432,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
     // ---- mounting -----------------------------------------------------------
 
     onRoomState(s, prev) {
-      if (prev.timeline && prev.timeline !== s.timeline) BRC.setNativeHidden(prev.timeline, false);
+      if (prev.timeline && prev.timeline !== s.timeline) SB.setNativeHidden(prev.timeline, false);
       this.state = s;
       if (s.roomId !== this.roomId) this.enterRoom(s.roomId);
       this.layout();
@@ -445,11 +445,11 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
     // they never remove; the page-world bridge records them between these two events (bridge.js).
     attach(timeline) {
       if (!(timeline && timeline.isConnected && this.host.previousSibling !== timeline)) return;
-      document.dispatchEvent(new CustomEvent("brc:host-move-start"));
+      document.dispatchEvent(new CustomEvent("sb:host-move-start"));
       try {
         timeline.after(this.host);
       } finally {
-        document.dispatchEvent(new CustomEvent("brc:host-move-end"));
+        document.dispatchEvent(new CustomEvent("sb:host-move-end"));
       }
     }
 
@@ -477,7 +477,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       this.box.hidden = !enhanced;
       if (enhanced && s.timeline) this.syncTheme(s.timeline);
       this.nativePill.hidden = !(s.ok && this.mode === "native");
-      if (s.timeline) BRC.setNativeHidden(s.timeline, enhanced);
+      if (s.timeline) SB.setNativeHidden(s.timeline, enhanced);
       if (!s.ok) return;
       const { x, y, w, h } = s.rect;
       // An ancestor with container-type/transform (rs-app has container-type) becomes the
@@ -503,28 +503,28 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
 
     // Auto-download setting (per browser profile), on by default.
     get autoHistory() {
-      try { return localStorage.getItem("brc:auto-history") !== "off"; } catch { return true; }
+      try { return localStorage.getItem("sb:auto-history") !== "off"; } catch { return true; }
     }
     set autoHistory(on) {
-      try { localStorage.setItem("brc:auto-history", on ? "on" : "off"); } catch { /* storage blocked */ }
+      try { localStorage.setItem("sb:auto-history", on ? "on" : "off"); } catch { /* storage blocked */ }
     }
 
     // ---- settings: notifications -------------------------------------------
 
     get notifyOn() {
-      try { return localStorage.getItem("brc:notify") === "on" && typeof Notification !== "undefined" && Notification.permission === "granted"; } catch { return false; }
+      try { return localStorage.getItem("sb:notify") === "on" && typeof Notification !== "undefined" && Notification.permission === "granted"; } catch { return false; }
     }
     get notifyPreview() {
-      try { return localStorage.getItem("brc:notify-preview") !== "off"; } catch { return true; }
+      try { return localStorage.getItem("sb:notify-preview") !== "off"; } catch { return true; }
     }
     set notifyPreview(on) {
-      try { localStorage.setItem("brc:notify-preview", on ? "on" : "off"); } catch { /* storage blocked */ }
+      try { localStorage.setItem("sb:notify-preview", on ? "on" : "off"); } catch { /* storage blocked */ }
     }
 
     // ---- settings: precise location ------------------------------------------
 
     get preciseOn() {
-      try { return localStorage.getItem("brc:precise") === "on" && !!BRC.sun.parseLatLon(localStorage.getItem("brc:precise-loc")); } catch { return false; }
+      try { return localStorage.getItem("sb:precise") === "on" && !!SB.sun.parseLatLon(localStorage.getItem("sb:precise-loc")); } catch { return false; }
     }
 
     // Asks the browser for the device position once and keeps it, rounded to ~1 km, in this browser only.
@@ -538,14 +538,14 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
           try {
             const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 15000, maximumAge: 86400000 }));
             const r = (n) => Math.round(n * 100) / 100;
-            localStorage.setItem("brc:precise-loc", `${r(pos.coords.latitude)},${r(pos.coords.longitude)}`);
+            localStorage.setItem("sb:precise-loc", `${r(pos.coords.latitude)},${r(pos.coords.longitude)}`);
             enabled = true;
           } catch (err) {
             say(err && err.code === 1 ? "Location is blocked for reddit.com. Allow it in the site settings, then try again." : "Couldn't get your location.");
           }
         }
       }
-      try { localStorage.setItem("brc:precise", enabled ? "on" : "off"); if (!enabled) localStorage.removeItem("brc:precise-loc"); } catch { /* storage blocked */ }
+      try { localStorage.setItem("sb:precise", enabled ? "on" : "off"); if (!enabled) localStorage.removeItem("sb:precise-loc"); } catch { /* storage blocked */ }
       this.preciseToggle.checked = enabled;
       if (!this.analyticsPanel.hidden) this.refreshAnalytics();
     }
@@ -570,7 +570,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
           if (!enabled) say("Notifications are blocked for reddit.com. Allow them in the site settings, then try again.");
         }
       }
-      try { localStorage.setItem("brc:notify", enabled ? "on" : "off"); } catch { /* storage blocked */ }
+      try { localStorage.setItem("sb:notify", enabled ? "on" : "off"); } catch { /* storage blocked */ }
       this.notifyToggle.checked = enabled;
     }
 
@@ -578,12 +578,12 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
     notifyNew(changed) {
       if (!this.notifyOn || (document.hasFocus() && !document.hidden)) return;
       const roomId = this.roomId;
-      const fresh = BRC.pickNotifiable(changed, { selfId: this.app.selfUserId(), isBlocked: (u) => this.app.isBlocked(u, roomId), seen: this.notified });
+      const fresh = SB.pickNotifiable(changed, { selfId: this.app.selfUserId(), isBlocked: (u) => this.app.isBlocked(u, roomId), seen: this.notified });
       const room = this.app.roomLabel(roomId);
       for (const rec of fresh.slice(-3)) { // a burst shows the latest few, not a flood
-        const { title, body } = BRC.describeNotification(rec, { preview: this.notifyPreview, sender: this.app.displayName(rec.sender), room });
+        const { title, body } = SB.describeNotification(rec, { preview: this.notifyPreview, sender: this.app.displayName(rec.sender), room });
         try {
-          const n = new Notification(title, { body, tag: `brc:${roomId}`, renotify: true, silent: false });
+          const n = new Notification(title, { body, tag: `sb:${roomId}`, renotify: true, silent: false });
           n.onclick = () => { window.focus(); n.close(); };
         } catch { /* blocked or unsupported */ }
       }
@@ -704,7 +704,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       const items = this.timeline.items;
       this.analyticsNote.textContent = !items.length ? "" : room && room.reachedStart
         ? `Complete history · thread replies included`
-        : `Covers messages back to ${BRC.ui.fmtDay(items[0].ts)} · history is still downloading`;
+        : `Covers messages back to ${SB.ui.fmtDay(items[0].ts)} · history is still downloading`;
     }
 
     // ---- export ---------------------------------------------------------------
@@ -714,18 +714,18 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       const roomId = this.roomId;
       if (!roomId) return;
       const [messages, room] = await Promise.all([this.app.roomMessages(roomId), this.app.roomInfo(roomId)]);
-      const records = BRC.exporter.exportRecords(messages, {
-        displayName: (u) => this.app.displayName(u), isBlocked: (u) => this.app.isBlocked(u, roomId), mediaUrl: (mxc) => BRC.ui.mediaUrl(mxc),
+      const records = SB.exporter.exportRecords(messages, {
+        displayName: (u) => this.app.displayName(u), isBlocked: (u) => this.app.isBlocked(u, roomId), mediaUrl: (mxc) => SB.ui.mediaUrl(mxc),
       });
       const label = this.app.roomLabel(roomId);
       const complete = !!(room && room.reachedStart);
-      const text = format === "csv" ? BRC.exporter.toCSV(records) : BRC.exporter.toJSON({
+      const text = format === "csv" ? SB.exporter.toCSV(records) : SB.exporter.toJSON({
         chat: { id: roomId, name: label, url: `https://www.reddit.com/chat/room/${encodeURIComponent(roomId)}` },
         exportedAt: new Date().toISOString(), completeHistory: complete,
         note: "Main timeline and thread replies. Deleted messages and blocked users are left out.",
       }, records);
       const url = URL.createObjectURL(new Blob([text], { type: format === "csv" ? "text/csv;charset=utf-8" : "application/json" }));
-      const a = el("a", { href: url, download: BRC.exporter.fileName(label, format) });
+      const a = el("a", { href: url, download: SB.exporter.fileName(label, format) });
       this.host.shadowRoot.append(a);
       a.click();
       a.remove();
@@ -748,7 +748,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       const n = this.timeline.items.length;
       const { main, replies } = await this.app.roomCounts(this.roomId);
       this.historyText.classList.remove("error");
-      this.historyText.textContent = `${(main + replies).toLocaleString()} messages stored${replies ? ` (${replies.toLocaleString()} in threads)` : ""} · ${room.reachedStart ? "complete history" : n ? `back to ${BRC.ui.fmtDay(this.timeline.items[0].ts)}, may have gaps` : "nothing yet"}`;
+      this.historyText.textContent = `${(main + replies).toLocaleString()} messages stored${replies ? ` (${replies.toLocaleString()} in threads)` : ""} · ${room.reachedStart ? "complete history" : n ? `back to ${SB.ui.fmtDay(this.timeline.items[0].ts)}, may have gaps` : "nothing yet"}`;
     }
 
     // Merges what's been stored so far into the open timeline, keeping the reader's place.
@@ -788,7 +788,7 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
       let fetched = 0, done = 0, message = "", isError = false;
       try {
         for (const roomId of rooms) {
-          if (ctrl.signal.aborted) throw new BRC.ApiError("Cancelled", "aborted");
+          if (ctrl.signal.aborted) throw new SB.ApiError("Cancelled", "aborted");
           const label = all ? `Chat ${done + 1}/${rooms.length} · ` : "";
           let lastMerge = 0;
           const r = await this.app.backfill(roomId, {
@@ -837,5 +837,5 @@ kbd { font: 600 11px/1.5 system-ui, sans-serif; background: var(--bg-2); border:
     }
   }
 
-  BRC.Overlay = Overlay;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.Overlay = Overlay;
+})(globalThis.SB || (globalThis.SB = {}));

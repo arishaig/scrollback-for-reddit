@@ -1,6 +1,6 @@
 // Timeline helpers for the history reader: day index, date lookup, calendar
 // grid, and link/media extraction. Pure functions, shared with the tests.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -83,7 +83,7 @@
       } catch { /* not a valid URL */ }
     }
     const inUrl = (i) => out.some((l) => i >= l.s && i < l.e);
-    for (const m of text.matchAll(BRC.SUBREDDIT_MENTION)) {
+    for (const m of text.matchAll(SB.SUBREDDIT_MENTION)) {
       if (inUrl(m.index)) continue;
       out.push({ s: m.index, e: m.index + m[0].length, url: `https://www.reddit.com/r/${m[1]}/`, host: "reddit.com", reddit: true, subreddit: m[1], mention: true });
     }
@@ -98,13 +98,13 @@
     for (let i = items.length - 1; i >= 0; i--) {
       const m = items[i];
       if (m.kind === "system") continue;
-      const kind = BRC.mediaKind(m);
+      const kind = SB.mediaKind(m);
       if (kind) out.push({ index: i, kind, label: m.body });
       for (const l of extractLinks(m.body)) out.push({ index: i, kind: "link", url: l.url, host: l.host, reddit: l.reddit, subreddit: l.subreddit, label: l.url });
     }
     return out;
   }
 
-  Object.assign(BRC, { dayKey, monthKey, compareTimeline, dayIndex, extendDayIndex, firstIndexAtOrAfter, monthGrid, findLinks, extractLinks, attachments });
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { dayKey, monthKey, compareTimeline, dayIndex, extendDayIndex, firstIndexAtOrAfter, monthGrid, findLinks, extractLinks, attachments });
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

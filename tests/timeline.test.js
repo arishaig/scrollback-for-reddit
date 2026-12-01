@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { BRC } = require("./helpers");
+const { SB } = require("./helpers");
 
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
 const items = [
@@ -11,7 +11,7 @@ const items = [
 ];
 
 test("day index: first message per day, per-day and per-month counts", () => {
-  const d = BRC.dayIndex(items);
+  const d = SB.dayIndex(items);
   assert.equal(d.first.get(20240131), 0);
   assert.equal(d.counts.get(20240131), 2);
   assert.equal(d.first.get(20240202), 2);
@@ -21,34 +21,34 @@ test("day index: first message per day, per-day and per-month counts", () => {
 
 test("day index extended with appended items equals a full rebuild", () => {
   for (let split = 0; split <= items.length; split++) {
-    const d = BRC.extendDayIndex(BRC.dayIndex(items.slice(0, split)), items, split);
-    const full = BRC.dayIndex(items);
+    const d = SB.extendDayIndex(SB.dayIndex(items.slice(0, split)), items, split);
+    const full = SB.dayIndex(items);
     for (const k of ["first", "counts", "months"]) assert.deepEqual([...d[k]], [...full[k]], `${k} @${split}`);
   }
 });
 
 test("first index at or after a time", () => {
-  assert.equal(BRC.firstIndexAtOrAfter(items, at(2024, 2, 1, 0)), 2);
-  assert.equal(BRC.firstIndexAtOrAfter(items, 0), 0);
-  assert.equal(BRC.firstIndexAtOrAfter(items, at(2030, 1, 1)), 4);
+  assert.equal(SB.firstIndexAtOrAfter(items, at(2024, 2, 1, 0)), 2);
+  assert.equal(SB.firstIndexAtOrAfter(items, 0), 0);
+  assert.equal(SB.firstIndexAtOrAfter(items, at(2030, 1, 1)), 4);
 });
 
 test("month grid is Monday-first with leading/trailing blanks", () => {
-  const g = BRC.monthGrid(2024, 1); // February 2024 starts on a Thursday
+  const g = SB.monthGrid(2024, 1); // February 2024 starts on a Thursday
   assert.deepEqual(g[0], [null, null, null, 1, 2, 3, 4]);
   assert.equal(g.flat().filter(Boolean).length, 29);
   assert.ok(g.every((w) => w.length === 7));
 });
 
 test("link extraction trims punctuation but keeps balanced parens", () => {
-  assert.deepEqual(BRC.extractLinks(items[1].body).map((l) => l.url), ["https://example.com/x"]);
-  assert.deepEqual(BRC.extractLinks(items[3].body).map((l) => [l.host, l.url]),
+  assert.deepEqual(SB.extractLinks(items[1].body).map((l) => l.url), ["https://example.com/x"]);
+  assert.deepEqual(SB.extractLinks(items[3].body).map((l) => [l.host, l.url]),
     [["a.org", "http://a.org/"], ["en.wikipedia.org", "https://en.wikipedia.org/wiki/Foo_(bar)"]]);
-  assert.deepEqual(BRC.extractLinks("no links, www.example.com is not one"), []);
+  assert.deepEqual(SB.extractLinks("no links, www.example.com is not one"), []);
 });
 
 test("link extraction tells Reddit links apart and reads the subreddit", () => {
-  const info = (body) => BRC.extractLinks(body).map((l) => [l.reddit, l.subreddit]);
+  const info = (body) => SB.extractLinks(body).map((l) => [l.reddit, l.subreddit]);
   assert.deepEqual(info("https://www.reddit.com/r/AskReddit/comments/abc/title/"), [[true, "AskReddit"]]);
   assert.deepEqual(info("https://old.reddit.com/r/rust"), [[true, "rust"]]);
   assert.deepEqual(info("https://reddit.com/r/pics/s/AbCd123"), [[true, "pics"]]);
@@ -57,23 +57,23 @@ test("link extraction tells Reddit links apart and reads the subreddit", () => {
 });
 
 test("bare r/name mentions are Reddit links (Reddit autolinks them), but not inside URLs or words", () => {
-  const spans = (t) => BRC.findLinks(t).map((l) => [t.slice(l.s, l.e), l.subreddit, !!l.mention]);
+  const spans = (t) => SB.findLinks(t).map((l) => [t.slice(l.s, l.e), l.subreddit, !!l.mention]);
   assert.deepEqual(spans("try r/rust or /r/AskReddit!"), [["r/rust", "rust", true], ["/r/AskReddit", "AskReddit", true]]);
   assert.deepEqual(spans("https://www.reddit.com/r/pics/comments/x and r/pics"), [["https://www.reddit.com/r/pics/comments/x", "pics", false], ["r/pics", "pics", true]]);
   assert.deepEqual(spans("for/r/foo bar.r/foo nor/foo r/a r/ x"), []);
-  assert.equal(BRC.findLinks("r/rust")[0].url, "https://www.reddit.com/r/rust/");
-  assert.ok(BRC.matches({ body: "see r/pics", fold: "see r/pics", senderFold: "" }, BRC.parseQuery("has:link")));
+  assert.equal(SB.findLinks("r/rust")[0].url, "https://www.reddit.com/r/rust/");
+  assert.ok(SB.matches({ body: "see r/pics", fold: "see r/pics", senderFold: "" }, SB.parseQuery("has:link")));
 });
 
 test("attachments: newest first, media and links", () => {
-  const a = BRC.attachments(items);
+  const a = SB.attachments(items);
   assert.deepEqual(a.map((x) => [x.index, x.kind]), [[3, "link"], [3, "link"], [2, "photo"], [1, "link"]]);
-  assert.equal(BRC.mediaKind({ msgtype: "m.video" }), "video");
-  assert.equal(BRC.mediaKind({ msgtype: "m.text" }), null);
+  assert.equal(SB.mediaKind({ msgtype: "m.video" }), "video");
+  assert.equal(SB.mediaKind({ msgtype: "m.text" }), null);
 });
 
 test("media kinds: GIFs (incl. GIPHY) vs photos, videos, stickers, files", () => {
-  const k = (msgtype, mimetype) => BRC.mediaKind({ msgtype, media: mimetype ? { mimetype } : undefined });
+  const k = (msgtype, mimetype) => SB.mediaKind({ msgtype, media: mimetype ? { mimetype } : undefined });
   assert.equal(k("m.image", "image/gif"), "gif");
   assert.equal(k("m.image", "image/jpeg"), "photo");
   assert.equal(k("m.image", "image/png"), "photo");
@@ -82,22 +82,22 @@ test("media kinds: GIFs (incl. GIPHY) vs photos, videos, stickers, files", () =>
   assert.equal(k("m.file", "application/pdf"), "file");
   assert.equal(k("m.file", "image/webp"), "photo");
   assert.equal(k("m.text"), null);
-  assert.equal(BRC.mediaKind({ kind: "system", msgtype: "m.image" }), null);
+  assert.equal(SB.mediaKind({ kind: "system", msgtype: "m.image" }), null);
 });
 
 test("search: has:photo/gif/video and from:me", () => {
-  const doc = (msgtype, mimetype, sender) => ({ body: "x", fold: "x", senderFold: BRC.fold(sender), sender, ts: 0, msgtype, media: mimetype && { mimetype } });
+  const doc = (msgtype, mimetype, sender) => ({ body: "x", fold: "x", senderFold: SB.fold(sender), sender, ts: 0, msgtype, media: mimetype && { mimetype } });
   const me = "@t2_me:reddit.com", them = "@t2_them:reddit.com";
   const ctx = { selfId: me };
   const photo = doc("m.image", "image/jpeg", them), gif = doc("m.image", "image/gif", them), mine = doc("m.image", "image/jpeg", me), vid = doc("m.video", "video/mp4", them);
-  const q = (t) => BRC.parseQuery(t);
-  assert.ok(BRC.matches(photo, q("has:photo -from:me"), ctx));
-  assert.ok(!BRC.matches(gif, q("has:photo"), ctx));
-  assert.ok(BRC.matches(gif, q("has:gif"), ctx));
-  assert.ok(!BRC.matches(mine, q("has:photo -from:me"), ctx));
-  assert.ok(BRC.matches(mine, q("from:me"), ctx));
-  assert.ok(BRC.matches(vid, q("has:video"), ctx));
-  assert.ok(BRC.matches(gif, q("has:image"), ctx) && BRC.matches(photo, q("has:image"), ctx));
+  const q = (t) => SB.parseQuery(t);
+  assert.ok(SB.matches(photo, q("has:photo -from:me"), ctx));
+  assert.ok(!SB.matches(gif, q("has:photo"), ctx));
+  assert.ok(SB.matches(gif, q("has:gif"), ctx));
+  assert.ok(!SB.matches(mine, q("has:photo -from:me"), ctx));
+  assert.ok(SB.matches(mine, q("from:me"), ctx));
+  assert.ok(SB.matches(vid, q("has:video"), ctx));
+  assert.ok(SB.matches(gif, q("has:image"), ctx) && SB.matches(photo, q("has:image"), ctx));
 });
 
 test("icons: every icon the UI uses has an original fallback; no Reddit artwork is shipped", () => {
@@ -142,6 +142,6 @@ test("compareTimeline: thread replies sit among main messages by time; ties keep
     { eventId: "$b", ts: 200, mainSeq: 2 },
     { eventId: "$a", ts: 100, mainSeq: 1 },
     { eventId: "$d", ts: 300, mainSeq: 4 },
-  ].sort(BRC.compareTimeline);
+  ].sort(SB.compareTimeline);
   assert.deepEqual(list.map((m) => m.eventId), ["$a", "$b", "$r", "$c", "$d"]);
 });

@@ -1,7 +1,7 @@
 // Authenticated calls to Reddit's Matrix homeserver, using the chat app's own
 // session token. Used for history backfill and message actions (reactions,
 // deletes). See docs/FINDINGS.md for the endpoints and payloads.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const HOMESERVER = "https://matrix.redditspace.com";
@@ -36,7 +36,7 @@
   });
 
   let txnCounter = 0;
-  const txnId = () => `brc${Date.now().toString(36)}${(txnCounter++).toString(36)}`;
+  const txnId = () => `sb${Date.now().toString(36)}${(txnCounter++).toString(36)}`;
 
   /**
    * Performs one authenticated request. Retries network errors and 5xx (up to
@@ -47,7 +47,7 @@
     const { body, signal } = opts;
     const fetchFn = opts.fetchFn || globalThis.fetch.bind(globalThis);
     const storage = opts.storage || globalThis.localStorage;
-    const url = path.startsWith("http") ? path : `${BRC.HOMESERVER}${PREFIX}${path}`; // overridable for the test fixture
+    const url = path.startsWith("http") ? path : `${SB.HOMESERVER}${PREFIX}${path}`; // overridable for the test fixture
     for (let attempt = 0; ; attempt++) {
       const token = readToken(storage); // re-read each time: the app refreshes it
       if (!token) throw new ApiError("Not signed in to chat (no access token). Reload the chat page.", "no-token");
@@ -83,13 +83,13 @@
 
   const api = {
     request,
-    // Reddit only accepts its snoomoji keys (BRC.snoomoji).
+    // Reddit only accepts its snoomoji keys (SB.snoomoji).
     react: (roomId, eventId, key, opts) => request("PUT", `${room(roomId)}/send/m.reaction/${txnId()}`,
       { ...opts, body: { "m.relates_to": { event_id: eventId, key, rel_type: "m.annotation" } } }),
     redact: (roomId, eventId, opts) => request("PUT", `${room(roomId)}/redact/${encodeURIComponent(eventId)}/${txnId()}`, { ...opts, body: {} }),
     events: (roomId, params, opts) => request("GET", `${room(roomId)}/events?${new URLSearchParams(params)}`, opts),
   };
 
-  Object.assign(BRC, { api, readToken, ApiError, BackfillError: ApiError, sleep, HOMESERVER });
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { api, readToken, ApiError, BackfillError: ApiError, sleep, HOMESERVER });
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

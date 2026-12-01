@@ -1,5 +1,5 @@
 // Which live changes deserve a desktop notification. Pure, shared with the tests.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const FRESH_MS = 2 * 60 * 1000; // older records are history or redeliveries, not news
@@ -34,7 +34,7 @@
     return { title: rec.threadRoot ? `${title} (thread)` : title, body };
   }
 
-  BRC.pickNotifiable = pickNotifiable;
-  BRC.describeNotification = describe;
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.pickNotifiable = pickNotifiable;
+  SB.describeNotification = describe;
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

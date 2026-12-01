@@ -1,8 +1,8 @@
 // Search view: query box, scope toggle, results. Picking a result calls opts.onPick(doc).
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const { el, fmtTime, appendRich } = BRC.ui;
+  const { el, fmtTime, appendRich } = SB.ui;
 
   class SearchView {
     /** @param opts { onPick(doc), allRooms?: boolean } */
@@ -85,7 +85,7 @@
       this.results.scrollTop = 0;
       this.shown = 0;
       if (!r.results.length) {
-        this.results.append(el("div", { class: "empty", text: BRC.isEmptyQuery(r.query) ? "" : "No matches in indexed messages." }));
+        this.results.append(el("div", { class: "empty", text: SB.isEmptyQuery(r.query) ? "" : "No matches in indexed messages." }));
         return;
       }
       this.showMore();
@@ -105,7 +105,7 @@
     }
 
     snippet(doc, query) {
-      const ranges = BRC.highlightRanges(doc.fold, query);
+      const ranges = SB.highlightRanges(doc.fold, query);
       const MAX = 280;
       let start = 0;
       if (doc.body.length > MAX && ranges.length) start = Math.max(0, ranges[0][0] - 80);
@@ -128,5 +128,5 @@
     }
   }
 
-  BRC.SearchView = SearchView;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.SearchView = SearchView;
+})(globalThis.SB || (globalThis.SB = {}));

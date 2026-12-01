@@ -3,7 +3,7 @@ require("fake-indexeddb/auto");
 const { IDBFactory } = require("fake-indexeddb");
 for (const f of ["text", "events", "db", "reddit-store", "matrix-api", "ingest", "search", "timeline", "analytics", "snoomoji", "export", "tz-coords", "sun", "live", "notify"]) require(`../src/lib/${f}.js`);
 
-const BRC = globalThis.BRC;
+const SB = globalThis.SB;
 
 // Synthetic main-timeline message event.
 function msg(seq, { body = `message ${seq}`, sender = "@t2_alice:reddit.com", room = "!room1:reddit.com", ts, extra = {} } = {}) {
@@ -78,4 +78,4 @@ function memoryStorage(initial = {}) {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
 
-module.exports = { BRC, IDBFactory, msg, member, createRedditDb, putRedditRows, memoryStorage };
+module.exports = { SB, IDBFactory, msg, member, createRedditDb, putRedditRows, memoryStorage };

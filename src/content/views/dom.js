@@ -1,6 +1,6 @@
 // Shared UI foundation: styles, DOM helpers, media URLs and the virtual list.
 // Message text is only ever inserted with textContent / createTextNode.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const CSS = `
@@ -78,17 +78,17 @@ mark { background: var(--hl); color: var(--hl-fg); border-radius: 2px; }
    Reddit's element replaces it, which would otherwise drop the anchor and let the view jump. */
 .msg > *, .day { overflow-anchor: none; }
 /* Upgraded rows: Reddit's own element replaces the light rendering. */
-brc-native { display: block; }
+sb-native { display: block; }
 /* Reddit's element defaults to display:inline here (its own list makes it a block). Its hover bar is
    absolutely positioned against it; Firefox resolves that against an inline split around block
    content as a zero-width box at the line start, so the bar landed under the room list. */
-brc-native > rs-timeline-event { display: block; }
-brc-native[data-state="failed"] { display: none; }
+sb-native > rs-timeline-event { display: block; }
+sb-native[data-state="failed"] { display: none; }
 /* Until the bridge has filled it, the slot must not add height under the light content. */
-brc-native:not([data-state]) { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; }
-.msg:has(> brc-native[data-state="done"]) { padding: 0; }
-.msg:has(> brc-native[data-state="done"]):hover { background: transparent; }
-.msg:has(> brc-native[data-state="done"]) > :not(brc-native) { display: none !important; }
+sb-native:not([data-state]) { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; }
+.msg:has(> sb-native[data-state="done"]) { padding: 0; }
+.msg:has(> sb-native[data-state="done"]):hover { background: transparent; }
+.msg:has(> sb-native[data-state="done"]) > :not(sb-native) { display: none !important; }
 .msg:hover { background: var(--bg-2); }
 .msg.flash { background: var(--flash); transition: background 1.5s; }
 .msg .meta { margin-top: 8px; }
@@ -214,7 +214,7 @@ brc-native:not([data-state]) { position: absolute; left: 0; right: 0; top: 0; vi
     // Links as the rest of the extension sees them (URLs and Reddit's "r/name" autolinks).
     const pieces = [];
     let last = 0;
-    for (const l of BRC.findLinks(text)) {
+    for (const l of SB.findLinks(text)) {
       if (l.s > last) pieces.push({ s: last, e: l.s });
       pieces.push({ s: l.s, e: l.e, href: l.url });
       last = l.e;
@@ -240,7 +240,7 @@ brc-native:not([data-state]) { position: absolute; left: 0; right: 0; top: 0; vi
   function mediaUrl(mxc, { width, height } = {}) {
     const m = /^mxc:\/\/([^/]+)\/([^/?#]+)$/.exec(mxc || "");
     if (!m) return "";
-    const base = `${BRC.HOMESERVER}/_matrix/media/v3`;
+    const base = `${SB.HOMESERVER}/_matrix/media/v3`;
     const id = `${encodeURIComponent(m[1])}/${encodeURIComponent(m[2])}`;
     if (!width) return `${base}/download/${id}`;
     return `${base}/thumbnail/${id}?width=${Math.round(width)}&height=${Math.round(height || width)}&method=scale`;
@@ -509,5 +509,5 @@ brc-native:not([data-state]) { position: absolute; left: 0; right: 0; top: 0; vi
     }
   }
 
-  BRC.ui = { CSS, el, fromOptions, fmtTime, fmtClock, fmtDay, appendRich, mediaUrl, BlockList };
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.ui = { CSS, el, fromOptions, fmtTime, fmtClock, fmtDay, appendRich, mediaUrl, BlockList };
+})(globalThis.SB || (globalThis.SB = {}));

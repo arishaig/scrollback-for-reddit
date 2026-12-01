@@ -1,6 +1,6 @@
 // Text folding, query parsing and matching. Pure functions, shared by the
 // content script and the Node tests.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const MARKS = /\p{M}/gu;
@@ -119,14 +119,14 @@
     if (feature === "link" || feature === "links") return LINK.test(doc.body);
     if (feature === "reaction" || feature === "reactions") return !!(doc.reactions && doc.reactions.length);
     const kinds = HAS_KINDS[feature];
-    return !!kinds && kinds.includes(BRC.mediaKind ? BRC.mediaKind(doc) : null);
+    return !!kinds && kinds.includes(SB.mediaKind ? SB.mediaKind(doc) : null);
   }
 
   // `reaction:joy` matches the snoomoji name; the raw key ("9ut7iedga7081.gif") works too.
   function hasReaction(doc, name) {
     if (!doc.reactions) return false;
     return doc.reactions.some((r) => {
-      const info = BRC.snoomoji && BRC.snoomoji.get(r.key);
+      const info = SB.snoomoji && SB.snoomoji.get(r.key);
       return r.key.toLowerCase() === name || (info && info.name === name);
     });
   }
@@ -165,7 +165,7 @@
     }
     if (q.words) {
       // Text messages only, as the Analytics length chart counts them.
-      const n = BRC.analytics && !(BRC.mediaKind && BRC.mediaKind(doc)) ? BRC.analytics.wordCount(doc.body) : 0;
+      const n = SB.analytics && !(SB.mediaKind && SB.mediaKind(doc)) ? SB.analytics.wordCount(doc.body) : 0;
       if (n < q.words.min || n > q.words.max) return false;
     }
     for (const h of q.has) if (!hasFeature(doc, h)) return false;
@@ -197,6 +197,6 @@
     return merged;
   }
 
-  Object.assign(BRC, { fold, parseQuery, isEmptyQuery, matches, highlightRanges, parseDateRange, LINK, SUBREDDIT_MENTION });
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { fold, parseQuery, isEmptyQuery, matches, highlightRanges, parseDateRange, LINK, SUBREDDIT_MENTION });
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

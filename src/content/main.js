@@ -1,12 +1,12 @@
 // Content-script entry point: wires the index, Reddit's cache, the history and
 // action APIs, the room overlay and the fallback panel together.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  if (window.top !== window || document.getElementById("better-reddit-chat-overlay")) return;
+  if (window.top !== window || document.getElementById("scrollback-for-reddit-overlay")) return;
 
-  const store = new BRC.IndexStore();
-  const index = new BRC.SearchIndex();
+  const store = new SB.IndexStore();
+  const index = new SB.SearchIndex();
   let rooms = new Map();
   let roomSenders = new Map();
   let ignored = new Set();
@@ -25,7 +25,7 @@
       return null;
     }
   }
-  BRC.currentRoomIdFromPath = currentRoomId;
+  SB.currentRoomIdFromPath = currentRoomId;
 
   // The signed-in user's Matrix id: the access token's `aid` claim (t2_…), see FINDINGS.
   function selfUserId() {
@@ -33,7 +33,7 @@
     try {
       const legacy = JSON.parse(localStorage.getItem("chat:matrix-user-id") || "null");
       if (typeof legacy === "string" && legacy) return (selfId = legacy);
-      const token = BRC.readToken();
+      const token = SB.readToken();
       const payload = token && JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
       if (payload && typeof payload.aid === "string" && payload.aid.startsWith("t2_")) return (selfId = `@${payload.aid}:reddit.com`);
     } catch { /* unknown */ }
@@ -46,7 +46,7 @@
   }
 
   async function refreshIgnored() {
-    const fromCache = (await BRC.redditStore.readIgnoredUsers()) || [];
+    const fromCache = (await SB.redditStore.readIgnoredUsers()) || [];
     ignored = new Set([...fromCache, ...blockedFromApp()]);
   }
 
@@ -65,14 +65,14 @@
     roomSenders = new Map([...counts].map(([r, c]) => [r, [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s)]));
   }
 
-  const bridgeNavigate = (path) => document.dispatchEvent(new CustomEvent("brc:navigate", { detail: path }));
+  const bridgeNavigate = (path) => document.dispatchEvent(new CustomEvent("sb:navigate", { detail: path }));
   const roomPath = (roomId) => `/room/${encodeURIComponent(roomId)}`;
 
   // The main timeline only: thread replies live in Reddit's thread view, reached from the root's reply button.
   async function timelineOf(roomId) {
     return (await store.getMessages(roomId))
       .filter((m) => m.mainSeq !== undefined)
-      .sort(BRC.compareTimeline);
+      .sort(SB.compareTimeline);
   }
 
   const app = {
@@ -88,7 +88,7 @@
       syncing = (async () => {
         let ingested = false;
         if (Date.now() - lastSync > 20000) {
-          await BRC.ingestRedditCache(store);
+          await SB.ingestRedditCache(store);
           await refreshIgnored();
           lastSync = Date.now();
           ingested = true;
@@ -124,24 +124,24 @@
 
     // Main timeline for a room: Reddit's cache first, then everything we've stored.
     async timeline(roomId) {
-      const data = await BRC.redditStore.readRoom(roomId);
+      const data = await SB.redditStore.readRoom(roomId);
       lastRoomRead = data ? { roomId, events: data.events } : null;
       if (data) {
-        hiddenByRoom.set(roomId, BRC.hiddenUserIds([...data.state, ...data.events]));
-        await BRC.ingestEvents(store, roomId, data.events, data.state);
+        hiddenByRoom.set(roomId, SB.hiddenUserIds([...data.state, ...data.events]));
+        await SB.ingestEvents(store, roomId, data.events, data.state);
       }
       if (!index.loaded) await reloadIndex();
       return timelineOf(roomId);
     },
 
-    createLive: (roomId, onChange) => new BRC.LiveRoom(store, roomId, onChange, {
+    createLive: (roomId, onChange) => new SB.LiveRoom(store, roomId, onChange, {
       // Events timeline() just ingested: the first tick then only picks up what changed since.
       seed: lastRoomRead && lastRoomRead.roomId === roomId ? lastRoomRead.events : null,
-      // Settings › Debugging (localStorage "brc:debug"): logs each live tick's timing (numbers only).
-      log: (() => { try { return localStorage.getItem("brc:debug") === "on"; } catch { return false; } })()
+      // Settings › Debugging (localStorage "sb:debug"): logs each live tick's timing (numbers only).
+      log: (() => { try { return localStorage.getItem("sb:debug") === "on"; } catch { return false; } })()
         ? (t) => console.debug(`[Scrollback] live tick @${Math.round(performance.now() / 100) / 10}s`, t) : null,
       onRaw: (events) => {
-        const add = BRC.hiddenUserIds(events);
+        const add = SB.hiddenUserIds(events);
         if (!add.size) return;
         const set = hiddenByRoom.get(roomId) || new Set();
         for (const id of add) set.add(id);
@@ -169,7 +169,7 @@
     // Every chat we know about, current first: Reddit's room list plus rooms already indexed.
     async allRoomIds(first) {
       const ids = new Set(first ? [first] : []);
-      for (const id of (await BRC.redditStore.listRoomIds()) || []) ids.add(id);
+      for (const id of (await SB.redditStore.listRoomIds()) || []) ids.add(id);
       for (const id of (await store.getRooms()).keys()) ids.add(id);
       return [...ids];
     },
@@ -181,12 +181,12 @@
     async backfill(roomId, opts, { reloadIndex: reload = true } = {}) {
       let isKnown;
       if (opts.mainTimeline) { const ids = new Set(opts.mainTimeline.map((m) => m.eventId)); isKnown = (id) => ids.has(id); }
-      const r = await BRC.backfillRoom(store, roomId, { ...opts, isKnown });
+      const r = await SB.backfillRoom(store, roomId, { ...opts, isKnown });
       // Then the replies of every thread (the roots are in the main timeline now).
       const mainFetched = r.fetched;
       const mainGrew = r.grew;
       if (opts.onProgress) opts.onProgress({ phase: "main-done", fetched: mainFetched, grew: mainGrew });
-      const t = await BRC.backfillThreads(store, roomId, {
+      const t = await SB.backfillThreads(store, roomId, {
         signal: opts.signal,
         mainTimeline: mainGrew ? undefined : opts.mainTimeline,
         onProgress: (p) => opts.onProgress && opts.onProgress({ ...p, fetched: mainFetched + p.fetched, phase: "threads" }),
@@ -211,9 +211,9 @@
     },
 
     actions: {
-      async react(roomId, eventId, key) { await BRC.api.react(roomId, eventId, key); overlay.hurry(); },
-      async unreact(roomId, reactionEventId) { await BRC.api.redact(roomId, reactionEventId); overlay.hurry(); },
-      async deleteMessage(roomId, eventId) { await BRC.api.redact(roomId, eventId); overlay.hurry(); },
+      async react(roomId, eventId, key) { await SB.api.react(roomId, eventId, key); overlay.hurry(); },
+      async unreact(roomId, reactionEventId) { await SB.api.redact(roomId, reactionEventId); overlay.hurry(); },
+      async deleteMessage(roomId, eventId) { await SB.api.redact(roomId, eventId); overlay.hurry(); },
     },
 
     async reset() {
@@ -225,16 +225,16 @@
   let overlay, panel;
 
   function start() {
-    overlay = new BRC.Overlay(app);
-    panel = new BRC.Panel(app);
-    BRC.overlay = overlay;
-    BRC.panel = panel;
+    overlay = new SB.Overlay(app);
+    panel = new SB.Panel(app);
+    SB.overlay = overlay;
+    SB.panel = panel;
     refreshIgnored().catch(() => {});
     overlay.start();
     // Reddit's own icons (from the bundles this page loaded); originals until they arrive.
-    BRC.icons.loadRedditIcons().then((changed) => {
+    SB.icons.loadRedditIcons().then((changed) => {
       if (!changed) return;
-      for (const host of [overlay.host, panel.host]) BRC.ui.refreshIcons(host.shadowRoot);
+      for (const host of [overlay.host, panel.host]) SB.ui.refreshIcons(host.shadowRoot);
     }).catch(() => {});
     // The panel's tab is only offered when no room overlay is showing.
     setInterval(() => { if (!document.hidden) panel.setAvailable(!overlay.state.ok); }, 500);
@@ -242,7 +242,7 @@
     // Shortcuts (table in overlay.js). Capture phase, so they work from Reddit's composer too.
     document.addEventListener("keydown", (e) => {
       if (e.repeat || e.isComposing) return;
-      const id = BRC.shortcuts.matchShortcut(e);
+      const id = SB.shortcuts.matchShortcut(e);
       if (!id) return;
       let handled;
       if (overlay.state.ok) handled = overlay.runShortcut(id, e);
@@ -292,4 +292,4 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
-})(globalThis.BRC || (globalThis.BRC = {}));
+})(globalThis.SB || (globalThis.SB = {}));

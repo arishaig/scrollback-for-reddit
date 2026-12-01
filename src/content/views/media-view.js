@@ -1,9 +1,9 @@
 // Links & media view for one room: filter by kind (photos, videos, GIFs, stickers, files,
 // Reddit links, other links) and by sender; visual kinds show as a thumbnail grid. Picking calls opts.onPick(record).
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const { el, fmtTime, mediaUrl, BlockList } = BRC.ui;
+  const { el, fmtTime, mediaUrl, BlockList } = SB.ui;
 
   const KINDS = [
     ["photo", "Photos"], ["video", "Videos"], ["gif", "GIFs"], ["sticker", "Stickers"], ["file", "Files"], ["reddit", "Reddit links"], ["link", "Other links"],
@@ -36,7 +36,7 @@
     // items: main-timeline records of one room, oldest first.
     load(items) {
       this.items = items.filter((m) => !m.deleted && !this.app.isBlocked(m.sender));
-      this.entries = BRC.attachments(this.items);
+      this.entries = SB.attachments(this.items);
       this.renderFromOptions();
       this.render();
     }
@@ -46,7 +46,7 @@
       const counts = new Map();
       for (const a of this.entries) { const s = this.items[a.index].sender; counts.set(s, (counts.get(s) || 0) + 1); }
       counts.delete(self);
-      const options = BRC.ui.fromOptions(this.app, counts);
+      const options = SB.ui.fromOptions(this.app, counts);
       if (!options.some(([v]) => v === this.from)) this.from = "any";
       this.fromSelect.replaceChildren(...options.map(([v, label]) => el("option", { value: v, text: label, selected: v === this.from })));
     }
@@ -105,7 +105,7 @@
       const label = `${a.kind === "gif" ? "GIF" : a.kind} from ${this.app.displayName(m.sender)}, ${fmtTime(m.ts)}`;
       return el("button", { class: "tile", title: label, "aria-label": label, onclick: pick },
         src ? el("img", { loading: "lazy", decoding: "async", alt: "", src }) : el("span", { class: "tile-kind", text: a.kind }),
-        a.kind === "video" ? el("span", { class: "tile-badge" }, BRC.ui.icon("play-fill")) : a.kind === "gif" ? el("span", { class: "tile-badge" }, BRC.ui.icon("gif")) : null);
+        a.kind === "video" ? el("span", { class: "tile-badge" }, SB.ui.icon("play-fill")) : a.kind === "gif" ? el("span", { class: "tile-badge" }, SB.ui.icon("gif")) : null);
     }
 
     renderEntry(a) {
@@ -131,5 +131,5 @@
     }
   }
 
-  BRC.MediaView = MediaView;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.MediaView = MediaView;
+})(globalThis.SB || (globalThis.SB = {}));

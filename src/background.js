@@ -35,7 +35,7 @@
   const api = globalThis.browser || globalThis.chrome;
   if (api && api.runtime && api.runtime.onMessage) {
     api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-      if (!msg || msg.type !== "brc:reddit-icons" || !Array.isArray(msg.urls) || !Array.isArray(msg.names)) return undefined;
+      if (!msg || msg.type !== "sb:reddit-icons" || !Array.isArray(msg.urls) || !Array.isArray(msg.names)) return undefined;
       fetchIcons(msg.urls, msg.names.slice(0, 60)).then((icons) => sendResponse({ icons }), () => sendResponse({ icons: {} }));
       return true; // async response
     });

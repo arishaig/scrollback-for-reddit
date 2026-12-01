@@ -1,6 +1,6 @@
 // Chat analytics: counts by kind over time, per sender, by hour and weekday, and reactions.
 // Pure functions over timeline records, shared with the tests.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   // Fixed order: it is the chart colour order too (colour follows the kind, never its rank).
@@ -11,7 +11,7 @@
   const STOP = new Set(("about above after again all also and any are aren't because been before being below between both but can can't cannot could couldn't did didn't does doesn't doing don't down during each few for from further get got had hadn't has hasn't have haven't having her here hers him his how i'd i'll i'm i've into is isn't it's its just like more most much must my myself new not now off once one only other our out over own really same she she's should shouldn't some such than that that's the their them then there there's these they they're this those through too under until very was wasn't way were weren't what what's when where which while who whom why will with won't would wouldn't yeah yes you you'd you'll you're you've your yours yourself lol").split(" "));
   const WORD = /\p{L}[\p{L}\p{N}]*(?:'\p{L}+)?/gu;
   // Links, u/ and r/ mentions and :emoji: codes are not words.
-  const NOT_WORDS = new RegExp(`${BRC.LINK.source}|\\/?u\\/\\w+|:[a-z0-9_]+:`, "gi");
+  const NOT_WORDS = new RegExp(`${SB.LINK.source}|\\/?u\\/\\w+|:[a-z0-9_]+:`, "gi");
 
   // Lower-cased words (2+ letters) of a message body, in order. wordStats shows 3+ letters, plus the
   // 2-letter ones a stretched-word form (below) maps onto.
@@ -38,9 +38,9 @@
       if (!m || m.kind === "system" || m.deleted || isBlocked(m.sender)) continue;
       let row = cache && cache.get(m);
       if (!row) {
-        const media = BRC.mediaKind(m);
+        const media = SB.mediaKind(m);
         const kind = media === "audio" ? "file" : media || "message";
-        const found = kind === "message" ? BRC.extractLinks(m.body) : [];
+        const found = kind === "message" ? SB.extractLinks(m.body) : [];
         const links = found.length;
         // Reddit links: subreddit name per link, null when the link has none (redd.it, images…).
         const reddit = found.filter((l) => l.reddit).map((l) => l.subreddit || null);
@@ -351,6 +351,6 @@
     return placed;
   }
 
-  BRC.analytics = { DEFAULT_FORMS, parseForms, turnRows, wordsOf, wordCount, emojiOf, conversationStats, lengthStats, emojiStats, wordStats, cloudLayout, KINDS, prepare, select, bucketStart, nextBucket, autoUnit, bucketize, perSender, hourByWeekday, reactionStats, subredditStats };
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.analytics = { DEFAULT_FORMS, parseForms, turnRows, wordsOf, wordCount, emojiOf, conversationStats, lengthStats, emojiStats, wordStats, cloudLayout, KINDS, prepare, select, bucketStart, nextBucket, autoUnit, bucketize, perSender, hourByWeekday, reactionStats, subredditStats };
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

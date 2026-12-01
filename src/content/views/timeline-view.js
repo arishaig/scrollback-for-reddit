@@ -1,9 +1,9 @@
 // Timeline view: virtualized main timeline with date pill, calendar, live
 // updates, inline media, reactions, thread summaries and message actions.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const { el, fmtClock, fmtDay, appendRich, mediaUrl, BlockList } = BRC.ui;
+  const { el, fmtClock, fmtDay, appendRich, mediaUrl, BlockList } = SB.ui;
   const MAX_MEDIA = 320;
   const FIVE_MIN = 5 * 60 * 1000;
 
@@ -18,7 +18,7 @@
       this.roomId = null;
       this.items = [];
       this.byId = new Map();
-      this.days = BRC.dayIndex([]);
+      this.days = SB.dayIndex([]);
       this.unseen = 0;
 
       this.scroller = el("div", { class: "scroll" });
@@ -51,13 +51,13 @@
 
     // System events (joins, renames…) follow Reddit's visibility rules for the chat type.
     visible(rec) {
-      return rec.kind !== "system" || BRC.systemVisible(rec, this.chatType);
+      return rec.kind !== "system" || SB.systemVisible(rec, this.chatType);
     }
 
     setItems(roomId, items, { focusEventId, chatType } = {}) {
       this.roomId = roomId;
       this.chatType = chatType;
-      this.items = items.filter((m) => this.visible(m)).sort(BRC.compareTimeline);
+      this.items = items.filter((m) => this.visible(m)).sort(SB.compareTimeline);
       this.reindex();
       this.closeCalendar();
       this.closePicker();
@@ -72,7 +72,7 @@
 
     // Older history merged in (e.g. after a background download): keep the reader's place.
     mergeItems(items) {
-      const sorted = items.filter((m) => this.visible(m)).sort(BRC.compareTimeline);
+      const sorted = items.filter((m) => this.visible(m)).sort(SB.compareTimeline);
       if (sorted.length === this.items.length && sorted.every((m, i) => m.eventId === this.items[i].eventId)) return;
       this.items = sorted;
       this.reindex();
@@ -116,7 +116,7 @@
 
     reindex() {
       this.byId = new Map(this.items.map((m, i) => [m.eventId, i]));
-      this.days = BRC.dayIndex(this.items);
+      this.days = SB.dayIndex(this.items);
     }
 
     // Applies live changes: new messages, in-place updates (reactions, threads), deletions.
@@ -133,7 +133,7 @@
           if (JSON.stringify(this.items[i]) === JSON.stringify(rec)) continue;
           this.items[i] = rec;
           refresh.push(i);
-        } else if (!this.items.length || BRC.compareTimeline(rec, this.items[this.items.length - 1]) > 0) {
+        } else if (!this.items.length || SB.compareTimeline(rec, this.items[this.items.length - 1]) > 0) {
           appended.push(rec);
         } else {
           needsReset = true; // an older gap filled in; rare
@@ -149,7 +149,7 @@
       }
       if (needsReset) {
         const anchor = this.items[this.topVisibleIndex()];
-        this.items.sort(BRC.compareTimeline);
+        this.items.sort(SB.compareTimeline);
         this.reindex();
         this.list.setItems(this.items);
         if (wasAtBottom || !anchor) this.list.scrollToEnd();
@@ -157,14 +157,14 @@
         return;
       }
       if (!appended.length) return;
-      appended.sort(BRC.compareTimeline);
+      appended.sort(SB.compareTimeline);
       const empty = !this.items.length;
       const start = this.items.length;
       for (const rec of appended) this.byId.set(rec.eventId, this.items.length + appended.indexOf(rec));
       if (empty) { const e = this.scroller.querySelector(":scope > .empty"); if (e) e.remove(); }
       this.list.append(appended);
       this.items = this.list.items;
-      this.days = BRC.extendDayIndex(this.days, this.items, start);
+      this.days = SB.extendDayIndex(this.days, this.items, start);
       const mineOnly = appended.every((r) => r.sender === this.app.selfUserId());
       if (wasAtBottom || mineOnly) this.list.scrollToEnd({ smooth: true });
       else {
@@ -223,7 +223,7 @@
         this.newPill.hidden = true;
         return;
       }
-      this.newPill.replaceChildren(el("span", { text: this.unseen ? `${this.unseen} new message${this.unseen === 1 ? "" : "s"}` : "Jump to latest" }), BRC.ui.icon("caret-down"));
+      this.newPill.replaceChildren(el("span", { text: this.unseen ? `${this.unseen} new message${this.unseen === 1 ? "" : "s"}` : "Jump to latest" }), SB.ui.icon("caret-down"));
       this.newPill.classList.toggle("has-new", this.unseen > 0);
       this.newPill.hidden = !this.items.length;
     }
@@ -252,7 +252,7 @@
       const ts = (this.items[i] || this.items[this.items.length - 1]).ts;
       const d = new Date(ts);
       this.calMonth = { y: d.getFullYear(), m: d.getMonth() };
-      this.calCurrent = BRC.dayKey(ts);
+      this.calCurrent = SB.dayKey(ts);
       this.renderCalendar();
       this.calendar.hidden = false;
       const first = this.calendar.querySelector('[aria-current="date"]') || this.calendar.querySelector(".cal-grid button:not([disabled])");
@@ -264,7 +264,7 @@
     // Scrolls to the first message at or after `ts`.
     scrollToTime(ts) {
       if (!this.items.length) return;
-      this.list.scrollToIndex(Math.min(BRC.firstIndexAtOrAfter(this.items, ts), this.items.length - 1));
+      this.list.scrollToIndex(Math.min(SB.firstIndexAtOrAfter(this.items, ts), this.items.length - 1));
     }
 
     renderCalendar() {
@@ -281,7 +281,7 @@
       const grid = el("div", { class: "cal-grid" });
       for (const w of ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]) grid.append(el("div", { class: "dow", text: w }));
       const maxCount = Math.max(1, ...this.days.counts.values());
-      for (const week of BRC.monthGrid(y, m)) {
+      for (const week of SB.monthGrid(y, m)) {
         for (const day of week) {
           if (day === null) { grid.append(el("div")); continue; }
           const key = y * 10000 + (m + 1) * 100 + day;
@@ -301,9 +301,9 @@
       const nextK = idx >= 0 ? months[idx + 1] : months.find((k) => k > cur);
       this.calendar.replaceChildren(
         el("div", { class: "cal-head" },
-          el("button", { class: "icon-btn", "aria-label": "Previous month with messages", disabled: prevK === undefined, onclick: () => go(prevK) }, BRC.ui.icon("caret-left")),
+          el("button", { class: "icon-btn", "aria-label": "Previous month with messages", disabled: prevK === undefined, onclick: () => go(prevK) }, SB.ui.icon("caret-left")),
           select,
-          el("button", { class: "icon-btn", "aria-label": "Next month with messages", disabled: nextK === undefined, onclick: () => go(nextK) }, BRC.ui.icon("caret-right"))),
+          el("button", { class: "icon-btn", "aria-label": "Next month with messages", disabled: nextK === undefined, onclick: () => go(nextK) }, SB.ui.icon("caret-right"))),
         grid,
         el("div", { class: "cal-foot" },
           el("button", { class: "secondary", text: "Oldest", onclick: () => { this.closeCalendar(); this.list.scrollToIndex(0); } }),
@@ -323,7 +323,7 @@
       let p = i - 1;
       while (p >= 0 && (all[p].deleted || this.app.isBlocked(all[p].sender))) p--;
       const prev = all[p];
-      const newDay = !prev || BRC.dayKey(prev.ts) !== BRC.dayKey(m.ts);
+      const newDay = !prev || SB.dayKey(prev.ts) !== SB.dayKey(m.ts);
       if (m.kind === "system") {
         const line = el("div", { class: "msg sys", text: this.systemText(m) });
         line.dataset.i = i;
@@ -395,7 +395,7 @@
     }
 
     // ---- native upgrade --------------------------------------------------------
-    // Rows near the viewport get a <brc-native> slot that the page-world bridge fills with
+    // Rows near the viewport get a <sb-native> slot that the page-world bridge fills with
     // Reddit's own <rs-timeline-event> (~1.6 ms each), a few per frame, nearest first, and
     // only once scrolling settles, so flinging stays smooth. Light rows remain the fallback.
 
@@ -443,7 +443,7 @@
     }
 
     attachNative(n, raw) {
-      const slot = document.createElement("brc-native");
+      const slot = document.createElement("sb-native");
       slot.dataset.raw = raw;
       slot.dataset.compact = n.dataset.cont;
       n.append(slot);
@@ -455,7 +455,7 @@
       const isImage = md.sticker || /^image\//.test(md.mimetype || "") || m.msgtype === "m.image";
       if (!isImage) {
         const a = el("a", { class: "file-link", href: mediaUrl(md.mxc), target: "_blank", rel: "noopener noreferrer" },
-          BRC.ui.icon(m.msgtype === "m.video" ? "play-fill" : "external"), el("span", { text: m.body || "file" }));
+          SB.ui.icon(m.msgtype === "m.video" ? "play-fill" : "external"), el("span", { text: m.body || "file" }));
         return el("div", { class: "body" }, a);
       }
       const max = md.sticker ? 128 : MAX_MEDIA;
@@ -483,10 +483,10 @@
     renderReactions(m) {
       const row = el("div", { class: "reactions" });
       for (const r of m.reactions) {
-        const info = BRC.snoomoji.get(r.key);
+        const info = SB.snoomoji.get(r.key);
         const chip = el("button", { class: r.mine ? "chip mine" : "chip", title: info ? info.name : r.key,
           "aria-pressed": String(!!r.mine), onclick: () => this.toggleReaction(m, r.key) },
-          el("img", { src: BRC.snoomoji.url(r.key), alt: info ? info.name : "reaction", loading: "lazy" }),
+          el("img", { src: SB.snoomoji.url(r.key), alt: info ? info.name : "reaction", loading: "lazy" }),
           el("span", { text: String(r.count) }));
         if (!this.opts.actions) chip.disabled = true;
         row.append(chip);
@@ -496,11 +496,11 @@
 
     renderActions(m) {
       const bar = el("div", { class: "actions-bar" });
-      for (const r of BRC.snoomoji.QUICK) {
+      for (const r of SB.snoomoji.QUICK) {
         bar.append(el("button", { title: r.name, "aria-label": `React ${r.name}`, onclick: () => this.toggleReaction(m, r.key) },
-          el("img", { src: BRC.snoomoji.url(r.key), alt: "", loading: "lazy" })));
+          el("img", { src: SB.snoomoji.url(r.key), alt: "", loading: "lazy" })));
       }
-      const { icon } = BRC.ui;
+      const { icon } = SB.ui;
       bar.append(el("button", { title: "Add reaction", "aria-label": "Add reaction", onclick: (e) => this.openPicker(m, e.currentTarget) }, icon("sentiment-good")));
       bar.append(el("button", { title: "Reply in thread", "aria-label": "Reply in thread", onclick: () => this.app.openThread(m.roomId, m.eventId) }, icon("reply")));
       bar.append(el("button", { title: "Copy link", "aria-label": "Copy link", onclick: () => this.app.copyLink(m.roomId, m.eventId) }, icon("link")));
@@ -513,9 +513,9 @@
     openPicker(m, anchor) {
       this.closePicker();
       const picker = el("div", { class: "picker", role: "dialog", "aria-label": "Reactions" });
-      for (const r of [...BRC.snoomoji.QUICK, ...BRC.snoomoji.ALL]) {
+      for (const r of [...SB.snoomoji.QUICK, ...SB.snoomoji.ALL]) {
         picker.append(el("button", { title: r.name, "aria-label": r.name, onclick: () => { this.closePicker(); this.toggleReaction(m, r.key); } },
-          el("img", { src: BRC.snoomoji.url(r.key), alt: "", loading: "lazy" })));
+          el("img", { src: SB.snoomoji.url(r.key), alt: "", loading: "lazy" })));
       }
       picker.style.right = "12px";
       picker.style.visibility = "hidden";
@@ -598,5 +598,5 @@
     }
   }
 
-  BRC.TimelineView = TimelineView;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.TimelineView = TimelineView;
+})(globalThis.SB || (globalThis.SB = {}));

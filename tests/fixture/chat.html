@@ -29,7 +29,7 @@ window.chrome = Object.assign(window.chrome || {}, { runtime: { sendMessage: asy
     close: '<path d="M1 1h1" onload="alert(1)"></path><script>alert(1)<\/script><a href="javascript:alert(1)"><path d="M3 3h1"></path></a><path clip-path="url(https://evil.example/x)" d="M5 5h1"></path><g clip-path="url(#a)"><path d="M7 7h1"></path></g><defs><clipPath id="a"><path d="M0 0h20v20H0z"></path></clipPath></defs>',
   } };
 } } });
-try { localStorage.removeItem("brc:reddit-icons:v1"); } catch {}
+try { localStorage.removeItem("sb:reddit-icons:v1"); } catch {}
 
 // --- fake token: {token: <jwt with aid>, expires} --------------------------------------
 const b64 = (o) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -252,13 +252,13 @@ customElements.define("rs-app", class extends Shadowed {
   // Same scripts, same order as the extension: content scripts, then the page-world bridge.
   const manifest = await (await fetch("/manifest.json")).json();
   const SCRIPTS = manifest.content_scripts.flatMap((c) => c.js).map((f) => `/${f}`);
-  await new Promise((r) => { const d = indexedDB.deleteDatabase("better-reddit-chat"); d.onsuccess = d.onerror = r; });
+  await new Promise((r) => { const d = indexedDB.deleteDatabase("scrollback-for-reddit"); d.onsuccess = d.onerror = r; });
   await new Promise((r) => { const d = indexedDB.deleteDatabase("reddit-chat-store"); d.onsuccess = d.onerror = r; });
   await seed();
   document.body.insertAdjacentHTML("afterbegin", `<rs-history mode="memory"></rs-history><rs-app blockedusers=""></rs-app>`);
   for (const src of SCRIPTS) {
     await new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.body.append(s); });
-    if (src.endsWith("matrix-api.js")) BRC.HOMESERVER = location.origin + "/mock";
+    if (src.endsWith("matrix-api.js")) SB.HOMESERVER = location.origin + "/mock";
   }
   document.getElementById("ready").dataset.loaded = "1";
 })();

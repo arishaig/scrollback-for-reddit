@@ -1,5 +1,5 @@
 // Chat export as JSON or CSV. Pure functions over stored records, shared with the tests.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   // One plain object per message, oldest first: what both formats contain.
@@ -9,8 +9,8 @@
       .filter((m) => m && m.kind !== "system" && !m.deleted && !isBlocked(m.sender))
       .sort((a, b) => a.ts - b.ts || String(a.seqId).localeCompare(String(b.seqId)))
       .map((m) => {
-        const media = BRC.mediaKind(m);
-        const links = BRC.findLinks(m.body);
+        const media = SB.mediaKind(m);
+        const links = SB.findLinks(m.body);
         const out = {
           id: m.eventId,
           time: new Date(m.ts).toISOString(),
@@ -26,7 +26,7 @@
         if (links.length) out.links = links.map((l) => l.url);
         const subs = links.filter((l) => l.subreddit).map((l) => l.subreddit);
         if (subs.length) out.subreddits = [...new Set(subs)];
-        if (m.reactions) out.reactions = Object.fromEntries(m.reactions.map((r) => [(BRC.snoomoji.get(r.key) || {}).name || r.key, r.count]));
+        if (m.reactions) out.reactions = Object.fromEntries(m.reactions.map((r) => [(SB.snoomoji.get(r.key) || {}).name || r.key, r.count]));
         if (m.collapsed) out.flaggedByReddit = true;
         return out;
       });
@@ -61,6 +61,6 @@
     return `scrollback_${safe}_${d}.${ext}`;
   }
 
-  BRC.exporter = { exportRecords, toJSON, toCSV, csvCell, fileName, COLUMNS };
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.exporter = { exportRecords, toJSON, toCSV, csvCell, fileName, COLUMNS };
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

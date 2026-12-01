@@ -2,11 +2,11 @@
 // it uses Reddit's own icon set so the UI matches the native chat: the background script
 // extracts the named icons from the Reddit bundles this page loaded (src/background.js),
 // and they're sanitized and cached here. If that's unavailable, the originals stay.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const NS = "http://www.w3.org/2000/svg";
-  const CACHE_KEY = "brc:reddit-icons:v1";
+  const CACHE_KEY = "sb:reddit-icons:v1";
   const MAX_AGE = 7 * 24 * 3600 * 1000;
 
   // Original fallback icons (20×20, drawn as strokes).
@@ -107,7 +107,7 @@
   function uniquifyIds(svg) {
     const ids = svg.querySelectorAll("[id]");
     if (!ids.length) return;
-    const suffix = `-brc${++uid}`;
+    const suffix = `-sb${++uid}`;
     const map = new Map();
     for (const el of ids) { map.set(el.id, el.id + suffix); el.id += suffix; }
     for (const el of svg.querySelectorAll("[clip-path]")) {
@@ -191,7 +191,7 @@
     const urls = bundleUrls();
     if (!urls.length) return !!cached;
     try {
-      const res = await send({ type: "brc:reddit-icons", urls, names: [...new Set(NAMES.map(redditName))] });
+      const res = await send({ type: "sb:reddit-icons", urls, names: [...new Set(NAMES.map(redditName))] });
       const fresh = { ...(cached && cached.icons), ...((res && res.icons) || {}) };
       if (!useRedditIcons(fresh)) return false;
       writeCache(fresh);
@@ -201,7 +201,7 @@
     }
   }
 
-  BRC.ui = Object.assign(BRC.ui || {}, { icon, refreshIcons, iconNames: [...NAMES, "calendar", ...Object.keys(ORIGINAL_ONLY)] });
-  BRC.icons = { loadRedditIcons, sanitize, useRedditIcons, bundleUrls, FALLBACK };
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.ui = Object.assign(SB.ui || {}, { icon, refreshIcons, iconNames: [...NAMES, "calendar", ...Object.keys(ORIGINAL_ONLY)] });
+  SB.icons = { loadRedditIcons, sanitize, useRedditIcons, bundleUrls, FALLBACK };
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

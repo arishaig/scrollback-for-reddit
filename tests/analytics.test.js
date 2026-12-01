@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { BRC } = require("./helpers");
+const { SB } = require("./helpers");
 
-const A = BRC.analytics;
+const A = SB.analytics;
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
 const ME = "@t2_me:reddit.com", BOB = "@t2_bob:reddit.com";
 const rec = (ts, sender, extra = {}) => ({ eventId: `$${ts}${sender}`, ts, sender, body: "hi", msgtype: "m.text", ...extra });

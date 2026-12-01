@@ -1,9 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 process.env.TZ = "America/New_York"; // local hours below are New York's
-const { BRC } = require("./helpers");
+const { SB } = require("./helpers");
 
-const S = BRC.sun;
+const S = SB.sun;
 const near = (ms, iso, mins = 3) => assert.ok(Math.abs(ms - Date.parse(iso)) <= mins * 60000, `${new Date(ms).toISOString()} vs ${iso}`);
 
 test("sunrise and sunset match published times within a few minutes", () => {

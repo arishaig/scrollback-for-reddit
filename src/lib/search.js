@@ -1,7 +1,7 @@
 // In-memory search over the index. A linear scan over pre-folded text is
 // ~10-30 ms per 100k messages, and supports substring/prefix matching
 // without maintaining an inverted index.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   class SearchIndex {
@@ -59,8 +59,8 @@
 
     toDoc(m) {
       const u = this.users.get(m.sender);
-      const senderFold = BRC.fold([u && u.name, u && u.username, m.sender].filter(Boolean).join(" "));
-      return { ...m, fold: BRC.fold(m.body), senderFold };
+      const senderFold = SB.fold([u && u.name, u && u.username, m.sender].filter(Boolean).join(" "));
+      return { ...m, fold: SB.fold(m.body), senderFold };
     }
 
     /**
@@ -68,14 +68,14 @@
      */
     search(text, { currentRoomId = null, allRooms = false, limit = 500, selfId = null } = {}) {
       const t0 = performance.now();
-      const query = BRC.parseQuery(text);
+      const query = SB.parseQuery(text);
       const scopeRoom = allRooms && !query.inHere ? null : currentRoomId;
       const results = [];
       let total = 0;
-      if (!BRC.isEmptyQuery(query)) {
+      if (!SB.isEmptyQuery(query)) {
         for (const d of this.docs) {
           if (scopeRoom && d.roomId !== scopeRoom) continue;
-          if (!BRC.matches(d, query, { selfId })) continue;
+          if (!SB.matches(d, query, { selfId })) continue;
           total++;
           if (results.length < limit) results.push(d);
         }
@@ -84,6 +84,6 @@
     }
   }
 
-  BRC.SearchIndex = SearchIndex;
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.SearchIndex = SearchIndex;
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

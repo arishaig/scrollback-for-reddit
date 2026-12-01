@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { BRC } = require("./helpers");
+const { SB } = require("./helpers");
 
-const E = BRC.exporter;
+const E = SB.exporter;
 const ME = "@t2_me:reddit.com", BOB = "@t2_bob:reddit.com";
 const t = (min) => Date.UTC(2024, 0, 1, 12, min);
 const msgs = [

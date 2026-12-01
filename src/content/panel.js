@@ -1,9 +1,9 @@
 // Side panel for when no room view is showing (e.g. the chat home page):
 // all-chats search. In a room, the overlay provides search instead.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const { CSS, el } = BRC.ui;
+  const { CSS, el } = SB.ui;
 
   const PANEL_CSS = `
 .tab-toggle { position: fixed; right: 0; top: 40%; z-index: 2147483646; writing-mode: vertical-rl;
@@ -21,16 +21,16 @@ header h1 { font-size: 15px; margin: 0; flex: 1; font-weight: 650; }
   class Panel {
     constructor(app) {
       this.app = app;
-      this.host = el("div", { id: "better-reddit-chat" });
+      this.host = el("div", { id: "scrollback-for-reddit" });
       const root = this.host.attachShadow({ mode: "open" });
       root.append(el("style", { text: CSS + PANEL_CSS }));
-      this.search = new BRC.SearchView(app, { allRooms: true, onPick: (doc) => { this.close(); app.navigate(doc.roomId, doc.threadRoot || doc.eventId); } });
-      this.toggleBtn = el("button", { class: "tab-toggle", title: `Search chat (${BRC.shortcuts.keysText("search")})`, onclick: () => this.open() }, BRC.ui.icon("search"), el("span", { text: "Search chat" }));
+      this.search = new SB.SearchView(app, { allRooms: true, onPick: (doc) => { this.close(); app.navigate(doc.roomId, doc.threadRoot || doc.eventId); } });
+      this.toggleBtn = el("button", { class: "tab-toggle", title: `Search chat (${SB.shortcuts.keysText("search")})`, onclick: () => this.open() }, SB.ui.icon("search"), el("span", { text: "Search chat" }));
       this.panel = el("div", { class: "panel", hidden: true, role: "dialog", "aria-label": "Chat search" },
         el("header", {},
           el("h1", { text: "Chat search" }),
           el("button", { class: "icon-btn", title: "Delete this extension's index", text: "Reset", onclick: () => this.reset() }),
-          el("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close", onclick: () => this.close() }, BRC.ui.icon("close"))),
+          el("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close", onclick: () => this.close() }, SB.ui.icon("close"))),
         this.search.root);
       this.panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } });
       root.append(this.toggleBtn, this.panel);
@@ -71,5 +71,5 @@ header h1 { font-size: 15px; margin: 0; flex: 1; font-weight: 650; }
     }
   }
 
-  BRC.Panel = Panel;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.Panel = Panel;
+})(globalThis.SB || (globalThis.SB = {}));

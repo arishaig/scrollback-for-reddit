@@ -1,9 +1,9 @@
 // The extension's own message index, stored in a separate IndexedDB database
 // on the page origin. Never touches Reddit's databases.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
-  const DB_NAME = "better-reddit-chat";
+  const DB_NAME = "scrollback-for-reddit";
   const DB_VERSION = 2;
   const MESSAGES = "messages";
   const RAW = "raw"; // full original event JSON by eventId, for rendering with Reddit's own components
@@ -142,6 +142,6 @@
     }
   }
 
-  Object.assign(BRC, { IndexStore, INDEX_DB_NAME: DB_NAME });
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { IndexStore, INDEX_DB_NAME: DB_NAME });
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

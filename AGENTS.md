@@ -13,8 +13,6 @@ composer, header, room list and popups stay native.
 
 `dist/` is build output from `npm run package`.
 
-The project was renamed from "Better Reddit Chat" to "Scrollback for Reddit". Internal identifiers keep the old name on purpose (the `better-reddit-chat` IndexedDB, `better-reddit-chat-overlay` element id, the `BRC` namespace and `brc-*` tags), so existing data and code keep working.
-
 ## Hard rules
 
 - **Privacy:** never view chat content or send anything in Reddit chat, except in
@@ -41,30 +39,30 @@ The project was renamed from "Better Reddit Chat" to "Scrollback for Reddit". In
 ## Architecture
 
 There are no modules and no bundler. Every file is an IIFE that hangs its exports on
-the global `BRC` namespace. The content-script load order is the `js` list in
+the global `SB` namespace. The content-script load order is the `js` list in
 `manifest.json`, so a new file must be added there in dependency order. Files under
-`src/lib/` also do `module.exports = BRC` so the Node tests can `require` them
+`src/lib/` also do `module.exports = SB` so the Node tests can `require` them
 (`tests/helpers.js`).
 
 | layer | files | role |
 |---|---|---|
 | pure logic | `lib/text.js`, `lib/events.js`, `lib/timeline.js`, `lib/analytics.js`, `lib/sun.js`, `lib/tz-coords.js`, `lib/snoomoji.js`, `lib/export.js` | folding and query parsing; raw event → index record; day index, calendar and link extraction (`findLinks` is the one link finder for rendering, search `has:link`, Links & media and Analytics: URLs plus bare `r/name` mentions, Reddit hosts flagged, subreddit read from `/r/<name>`); analytics aggregation (kinds over time, per sender, weekday × hour, reactions); sunrise/sunset (NOAA approximation) and the daylight window in local hours; time zone → city coordinates, **generated** by `scripts/gen-tz-coords.mjs` from the OS tz database (don't hand-edit); allowed reaction keys; JSON/CSV export records (the History popover saves them with a Blob + `<a download>` from the content script, verified in Chromium) |
-| storage | `lib/db.js` | the extension's own IndexedDB `better-reddit-chat`: messages, raw event JSON, users, rooms |
+| storage | `lib/db.js` | the extension's own IndexedDB `scrollback-for-reddit`: messages, raw event JSON, users, rooms |
 | Reddit cache | `lib/reddit-store.js` | read-only reader of `reddit-chat-store` |
 | network | `lib/matrix-api.js` | history `/events`, reactions, redactions, using the app's token from localStorage `chat:access-token` |
 | pipelines | `lib/ingest.js`, `lib/live.js`, `lib/search.js` | cache/backfill → index; tails Reddit's cache every 1.5 s (300 ms for 5 s after a send, the first fast poll delayed so it doesn't block Reddit's own write) for new rows *and* in-place redeliveries, with a full re-read at most every 30 s (time-based) and signatures seeded from the room-open read; linear-scan search |
 | page integration | `content/mount.js` | **the only file that knows Reddit's tag names**: `RoomTracker` polls for `rs-app` › `rs-room` › `rs-timeline` and reports `{ok, roomId, rect, timeline}`, or `ok:false` so the layer steps aside |
-| UI | `content/overlay.js` | the room overlay `<brc-overlay>`, with toolbar, drawers, popovers, the Analytics panel and enhanced/native mode; also the `SHORTCUTS` table (`BRC.shortcuts`), which drives the key handler in `main.js`, the toolbar tooltips and the Ctrl+/ list |
+| UI | `content/overlay.js` | the room overlay `<sb-overlay>`, with toolbar, drawers, popovers, the Analytics panel and enhanced/native mode; also the `SHORTCUTS` table (`SB.shortcuts`), which drives the key handler in `main.js`, the toolbar tooltips and the Ctrl+/ list |
 | | `content/panel.js` | the fallback "Search chat" tab on pages with no room open |
 | | `content/views/dom.js` | shared CSS and theme tokens, `el()`, rich text, the virtual list |
 | | `content/views/timeline-view.js`, `search-view.js`, `media-view.js`, `analytics-view.js` | `analytics-view.js` draws its charts as hand-built SVG/HTML (no chart library, since content scripts can't load remote code), with the dataviz reference palette validated for Reddit's dark `#080808` and a white surface |
 | | `content/main.js` | wiring; `app` facade passed to views |
-| page world | `page/bridge.js` (`"world": "MAIN"`) | `brc:navigate` → `<rs-history>.navigate()` (the app routes in memory, so URL changes do nothing); fills `<brc-native data-raw>` slots with Reddit's real `rs-timeline-event`; re-dispatches its events on `rs-timeline` |
+| page world | `page/bridge.js` (`"world": "MAIN"`) | `sb:navigate` → `<rs-history>.navigate()` (the app routes in memory, so URL changes do nothing); fills `<sb-native data-raw>` slots with Reddit's real `rs-timeline-event`; re-dispatches its events on `rs-timeline` |
 | background | `background.js` | fetches `redditstatic.com` bundles and extracts icon SVGs (sanitized in the content script) |
 
 ### Placement and stacking
 
-- `<brc-overlay>` (`display: contents`, open shadow root) is inserted into
+- `<sb-overlay>` (`display: contents`, open shadow root) is inserted into
   `rs-room`'s shadow root **right after `rs-timeline`**. That puts it above the room
   containers and below the composer and its popups.
 - The native list is hidden with `visibility: hidden` on
@@ -85,7 +83,7 @@ the global `BRC` namespace. The content-script load order is the `js` list in
 
 - The timeline first draws a lightweight row of our own (avatar, meta, body,
   reactions, our `.actions-bar`).
-- Rows near the viewport are later upgraded: the row gets a `<brc-native>` slot that
+- Rows near the viewport are later upgraded: the row gets a `<sb-native>` slot that
   the bridge fills with Reddit's own `rs-timeline-event`. After that, the hover bar,
   menus, picker and hovercards on screen are **Reddit's**, rendered inside our shadow
   tree and inheriting our host's styles.
@@ -122,7 +120,7 @@ the global `BRC` namespace. The content-script load order is the `js` list in
   - `client.getEventMapper()` returns the room's live event for a known id, so a "fresh" event
     doesn't avoid the sharing.
   - Moving our host re-connects every hosted element, which leaks again. `overlay.attach`
-    brackets the move with `brc:host-move-start` and `brc:host-move-end` (synchronous DOM events,
+    brackets the move with `sb:host-move-start` and `sb:host-move-end` (synchronous DOM events,
     so they cross worlds). The bridge records the move the same way and releases what earlier
     connects left behind, keeping any function that was re-added. Verified live: 50 moves leave
     the client registry at its baseline.
@@ -174,15 +172,15 @@ npm run test:e2e    # headless Chromium on port 9333 against tests/fixture (synt
 
 - Launch a logged-in test profile with the unpacked extension:
   ```sh
-  chromium --remote-debugging-port=9222 --user-data-dir=$HOME/.cache/brc-test-profile \
+  chromium --remote-debugging-port=9222 --user-data-dir=$HOME/.cache/scrollback-test-profile \
     --load-extension=$PWD --disable-features=DisableLoadExtensionCommandLineSwitch https://www.reddit.com/chat
   ```
   This proved that the unpacked extension loads and mounts, and that native upgrade
   reaches `data-native="ready"`, on 2026-10-14.
 - Drive it with `tests/e2e/cdp.mjs`, for example `connect(9222, "reddit.com/chat")`.
 - `Page.navigate` to `/chat/room/<encoded test room id>` first.
-- Content scripts run in an isolated world, so `BRC` is `undefined` from
-  `Runtime.evaluate`. Reach our UI through the DOM instead: find `brc-overlay` by
+- Content scripts run in an isolated world, so `SB` is `undefined` from
+  `Runtime.evaluate`. Reach our UI through the DOM instead: find `sb-overlay` by
   recursing open shadow roots and use its `.shadowRoot`.
 - `devicePixelRatio` varies by display. CDP mouse and clip coordinates are CSS px, which is
   what `getBoundingClientRect` returns.
@@ -193,18 +191,18 @@ npm run test:e2e    # headless Chromium on port 9333 against tests/fixture (synt
   It's separate, so don't touch it.
 - After code changes, restart the test browser. The extension's service worker is
   usually idle, so `chrome.runtime.reload()` over CDP isn't reachable. Kill only the
-  test instance, found with `pgrep -of "chromium.*brc-test-profile"`, and
+  test instance, found with `pgrep -of "chromium.*scrollback-test-profile"`, and
   relaunch it straight into the test room URL.
   - **Wait until the old process has exited first.** Otherwise the new launch hands
     off to the old instance and you keep testing stale code. Check with
-    `ps -o lstart= -p <pid>`, or check for a newly added `BRC.*` key in the
+    `ps -o lstart= -p <pid>`, or check for a newly added `SB.*` key in the
     extension's isolated world. Use `Runtime.enable` and pick the
-    `executionContextCreated` context named "Scrollback for Reddit"; `BRC` is
+    `executionContextCreated` context named "Scrollback for Reddit"; `SB` is
     reachable there.
 - If the test window is covered by other windows, Chromium stops firing
   `requestAnimationFrame` even though `visibilityState` is "visible". The native upgrade (pumped
   from rAF) then stalls with rows queued. That's the environment, not a regression. To exercise
-  the bridge anyway, append `<brc-native data-raw>` slots yourself: its MutationObserver renders
+  the bridge anyway, append `<sb-native data-raw>` slots yourself: its MutationObserver renders
   them without rAF.
 - Popups animate in, so wait about 1.5 s before a screenshot. Earlier captures can
   look half-drawn. To check a CSS fix live before reloading, apply it as an

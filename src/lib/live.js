@@ -2,7 +2,7 @@
 // events and in-place redeliveries (reactions, thread counts, deletions) into
 // its IndexedDB cache, and we tail that cache read-only. No second sync
 // connection is opened. See docs/FINDINGS.md ("Room view and live data").
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   class LiveRoom {
@@ -29,7 +29,7 @@
       this.sigs = new Map();
       // Events the caller already ingested (the room-open read): the first tick skips them
       // instead of writing and re-applying the whole cache again.
-      for (const ev of opts.seed || []) if (ev && ev.event_id) this.sigs.set(ev.event_id, BRC.eventSignature(ev));
+      for (const ev of opts.seed || []) if (ev && ev.event_id) this.sigs.set(ev.event_id, SB.eventSignature(ev));
       this.tick = 0;
       this.fastUntil = 0;
       this.timer = null;
@@ -89,7 +89,7 @@
 
     // Reads the tail (or the whole cached room) and ingests events that are new or changed.
     async check(full = false) {
-      const rs = BRC.redditStore;
+      const rs = SB.redditStore;
       let events;
       if (full) {
         const data = await rs.readRoom(this.roomId, this.idb);
@@ -100,26 +100,26 @@
       const fresh = [];
       for (const ev of events) {
         if (!ev || !ev.event_id) continue;
-        const sig = BRC.eventSignature(ev);
+        const sig = SB.eventSignature(ev);
         if (this.sigs.get(ev.event_id) === sig) continue;
         this.sigs.set(ev.event_id, sig);
         fresh.push(ev);
       }
       if (!fresh.length) return { changed: [], removed: [], read: events.length, fresh: 0 };
       if (this.onRaw) this.onRaw(fresh);
-      await BRC.ingestEvents(this.store, this.roomId, fresh);
+      await SB.ingestEvents(this.store, this.roomId, fresh);
       const changed = [];
       for (const ev of fresh) {
-        const rec = BRC.normalizeEvent(ev, this.roomId) || BRC.normalizeSystemEvent(ev, this.roomId);
+        const rec = SB.normalizeEvent(ev, this.roomId) || SB.normalizeSystemEvent(ev, this.roomId);
         if (rec) changed.push(rec);
       }
-      const removed = BRC.redactedIds(fresh);
+      const removed = SB.redactedIds(fresh);
       const result = { changed, removed, read: events.length, fresh: fresh.length };
       if ((changed.length || removed.length) && this.onChange) this.onChange(result);
       return result;
     }
   }
 
-  BRC.LiveRoom = LiveRoom;
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.LiveRoom = LiveRoom;
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

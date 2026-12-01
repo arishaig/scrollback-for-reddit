@@ -5,7 +5,7 @@
 //    happens when the database does not exist yet;
 //  - readonly transactions only;
 //  - close on versionchange and after every read, so Reddit is never blocked.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const NAME = "reddit-chat-store";
@@ -151,6 +151,6 @@
     }, idb, name);
   }
 
-  BRC.redditStore = { NAME, openExisting, listRoomIds, readRoom, tailRoom, readIgnoredUsers };
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.redditStore = { NAME, openExisting, listRoomIds, readRoom, tailRoom, readIgnoredUsers };
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

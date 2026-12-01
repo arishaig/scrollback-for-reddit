@@ -1,13 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { BRC, IDBFactory, msg, member } = require("./helpers");
+const { SB, IDBFactory, msg, member } = require("./helpers");
 
 async function setup() {
-  const store = new BRC.IndexStore(new IDBFactory());
-  await BRC.ingestEvents(store, "!a", [msg(1, { room: "!a", body: "pizza tonight" }), msg(2, { room: "!a", body: "no pizza", sender: "@t2_bob:reddit.com" })],
+  const store = new SB.IndexStore(new IDBFactory());
+  await SB.ingestEvents(store, "!a", [msg(1, { room: "!a", body: "pizza tonight" }), msg(2, { room: "!a", body: "no pizza", sender: "@t2_bob:reddit.com" })],
     [member("@t2_bob:reddit.com", "Bob")]);
-  await BRC.ingestEvents(store, "!b", [msg(3, { room: "!b", body: "pizza elsewhere" })]);
-  const idx = new BRC.SearchIndex();
+  await SB.ingestEvents(store, "!b", [msg(3, { room: "!b", body: "pizza elsewhere" })]);
+  const idx = new SB.SearchIndex();
   await idx.load(store);
   return idx;
 }
@@ -36,7 +36,7 @@ test("limit caps results but total counts all matches", async () => {
 });
 
 test("search over 100k messages is fast", async () => {
-  const idx = new BRC.SearchIndex();
+  const idx = new SB.SearchIndex();
   idx.docs = Array.from({ length: 100000 }, (_, i) => idx.toDoc({ eventId: `$${i}`, roomId: "!a", sender: "@u", ts: i, body: `message number ${i} about things`, msgtype: "m.text" }));
   const r = idx.search("99999 things", { currentRoomId: "!a" });
   assert.equal(r.total, 1);

@@ -1,6 +1,6 @@
 // Sunrise and sunset (NOAA's solar position approximation, accurate to about a minute), and the
 // daylight window over a date range in local hours. Pure functions, shared with the tests.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const RAD = Math.PI / 180;
@@ -58,7 +58,7 @@
 
   // The browser's time zone and its representative city's coordinates, if known.
   function locationFromTimeZone(zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
-    const c = BRC.TZ_COORDS && BRC.TZ_COORDS[zone];
+    const c = SB.TZ_COORDS && SB.TZ_COORDS[zone];
     return c ? { lat: c[0], lon: c[1], zone } : { zone };
   }
 
@@ -70,6 +70,6 @@
     return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 ? { lat, lon } : null;
   }
 
-  BRC.sun = { sunTimes, daylightWindow, locationFromTimeZone, parseLatLon };
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  SB.sun = { sunTimes, daylightWindow, locationFromTimeZone, parseLatLon };
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

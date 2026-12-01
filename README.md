@@ -143,7 +143,7 @@ See [docs/FINDINGS.md](docs/FINDINGS.md) for the reverse-engineered details.
   - It only opens that database once the browser confirms it exists, so it
     never creates or upgrades it.
   - It closes the connection after every read.
-- Keeps its own index in a separate IndexedDB database, `better-reddit-chat`,
+- Keeps its own index in a separate IndexedDB database, `scrollback-for-reddit`,
   on the reddit.com origin. **Reset** in the panel deletes it. Clearing
   reddit.com site data also removes it.
 - Network requests go only to Reddit:

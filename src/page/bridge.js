@@ -2,8 +2,8 @@
 // page objects, which the isolated content script can't touch:
 //
 // 1. Navigation: the chat app routes in memory (<rs-history mode="memory">), so
-//    URL changes don't navigate it. Forwards `brc:navigate` (string path) to it.
-// 2. Native rendering: fills `<brc-native data-raw="…">` slots in the extension's
+//    URL changes don't navigate it. Forwards `sb:navigate` (string path) to it.
+// 2. Native rendering: fills `<sb-native data-raw="…">` slots in the extension's
 //    timeline with Reddit's own <rs-timeline-event>, built from the raw event via
 //    the app's Matrix client, so messages get every native feature (avatars,
 //    hovercards, menus, reactions, previews, moderator tools). Only strings and
@@ -12,7 +12,7 @@
   "use strict";
 
   const ALLOWED = /^\/room\/[^/?#]+(\/event\/[^/?#]+(\/thread)?)?$/;
-  document.addEventListener("brc:navigate", (e) => {
+  document.addEventListener("sb:navigate", (e) => {
     const path = typeof e.detail === "string" ? e.detail : "";
     if (!ALLOWED.test(path)) return;
     const history = document.querySelector("rs-history");
@@ -66,17 +66,17 @@
   // EventTarget.prototype patch also intercepted Reddit's DOM listeners (hover) and window ones,
   // and broke the hover bar in Firefox.
   // Moving the overlay host re-connects every hosted element, so the overlay brackets each move
-  // with brc:host-move-start / -end and the same recording runs for it.
+  // with sb:host-move-start / -end and the same recording runs for it.
   // ---- diagnostics (localStorage flags, read once per page load) ----------------------------
   // Both are set from Settings › Debugging.
-  // "brc:debug" = "on": logs why a hosted message might not react to hover, page errors, and once a
+  // "sb:debug" = "on": logs why a hosted message might not react to hover, page errors, and once a
   //   minute the listener bookkeeping.
   //   Only tag names, counts, states and code error messages; never message content.
-  // "brc:leakfix" = "off": hosts Reddit's element without the listener tracking below, to tell
+  // "sb:leakfix" = "off": hosts Reddit's element without the listener tracking below, to tell
   //   whether the tracking is what breaks something.
   const flag = (k, v) => { try { return localStorage.getItem(k) === v; } catch { return false; } };
-  const DEBUG = flag("brc:debug", "on");
-  const LEAKFIX = !flag("brc:leakfix", "off");
+  const DEBUG = flag("sb:debug", "on");
+  const LEAKFIX = !flag("sb:leakfix", "off");
   // Seconds since page load, so log lines can be matched to when something felt slow.
   const secs = () => Math.round(performance.now() / 100) / 10;
   const dlog = (what, data) => { if (DEBUG) console.debug(`[Scrollback] debug: ${what} @${secs()}s`, data); };
@@ -196,12 +196,12 @@
   }
 
   const hostedElements = () => {
-    const sr = roomShadow(), host = sr && sr.getElementById("better-reddit-chat-overlay");
+    const sr = roomShadow(), host = sr && sr.getElementById("scrollback-for-reddit-overlay");
     return host && host.shadowRoot ? [...host.shadowRoot.querySelectorAll("rs-timeline-event")] : [];
   };
 
   let moving = null;
-  document.addEventListener("brc:host-move-start", () => {
+  document.addEventListener("sb:host-move-start", () => {
     dlog("host move", { hosted: hostedElements().length });
     if (!LEAKFIX) return;
     const c = client();
@@ -211,7 +211,7 @@
     const events = els.map((el) => el.event);
     moving = { els, stop: beginTracking(c, [c, ...events, ...events.map((ev) => roomOf(c, ev))]) };
   });
-  document.addEventListener("brc:host-move-end", () => {
+  document.addEventListener("sb:host-move-end", () => {
     if (!moving) return;
     const { els, stop } = moving;
     moving = null;
@@ -268,7 +268,7 @@
 
   function attach() {
     const sr = roomShadow();
-    const host = sr && sr.getElementById("better-reddit-chat-overlay");
+    const host = sr && sr.getElementById("scrollback-for-reddit-overlay");
     const root = host && host.shadowRoot;
     if (host) {
       const state = client() && customElements.get("rs-timeline-event") ? "ready" : "unavailable";
@@ -280,27 +280,27 @@
     observer = new MutationObserver((records) => {
       for (const r of records) for (const n of r.addedNodes) {
         if (n.nodeType !== 1) continue;
-        if (n.tagName === "BRC-NATIVE") render(n);
-        else if (n.querySelectorAll) n.querySelectorAll("brc-native:not([data-state])").forEach(render);
+        if (n.tagName === "SB-NATIVE") render(n);
+        else if (n.querySelectorAll) n.querySelectorAll("sb-native:not([data-state])").forEach(render);
       }
     });
     observer.observe(root, { childList: true, subtree: true });
     if (DEBUG) root.addEventListener("pointerover", hoverDiag, true);
-    root.querySelectorAll("brc-native:not([data-state])").forEach(render);
+    root.querySelectorAll("sb-native:not([data-state])").forEach(render);
     for (const type of FORWARD) {
       root.addEventListener(type, (e) => {
-        if (e.__brcForwarded) return;
+        if (e.__sbForwarded) return;
         const tl = timelineEl();
         if (!tl) return;
         e.stopPropagation();
         const copy = new CustomEvent(type, { detail: e.detail, bubbles: true, composed: true });
-        copy.__brcForwarded = true;
+        copy.__sbForwarded = true;
         tl.dispatchEvent(copy);
       });
     }
   }
 
-  // ---- hover diagnostics (brc:debug) ------------------------------------------------------------
+  // ---- hover diagnostics (sb:debug) ------------------------------------------------------------
   // Hovering one of our hosted messages logs whether the pointer reaches Reddit's element, whether
   // its own mouseenter fires, and whether its action buttons (the hover bar) get drawn.
   const lastHoverLog = new WeakMap();
@@ -374,7 +374,7 @@
     if (!key || performance.now() - (lastHoverLog.get(key) || 0) < 3000) return;
     lastHoverLog.set(key, performance.now());
     if (!el) {
-      dlog("hover on a row without Reddit's element", { rowNative: row && row.querySelector("brc-native") ? row.querySelector("brc-native").dataset.state || "pending" : "no slot", hit: hitChain(e.clientX, e.clientY) });
+      dlog("hover on a row without Reddit's element", { rowNative: row && row.querySelector("sb-native") ? row.querySelector("sb-native").dataset.state || "pending" : "no slot", hit: hitChain(e.clientX, e.clientY) });
       return;
     }
     let mouseenter = false;
@@ -407,7 +407,7 @@
     if (!DEBUG) return;
     const c = client(), reg = c && c.listenerRegistry;
     const clientListeners = reg instanceof Map ? [...reg.values()].reduce((n, v) => n + (v instanceof Set ? v.size : 0), 0) : null;
-    const sr = roomShadow(), host = sr && sr.getElementById("better-reddit-chat-overlay");
+    const sr = roomShadow(), host = sr && sr.getElementById("scrollback-for-reddit-overlay");
     const ours = host && host.shadowRoot, tl = sr && sr.querySelector("rs-timeline");
     const r = (n) => Math.round(n);
     console.debug(`[Scrollback] bridge @${secs()}s`, { trackedBatches: owned.length, clientListeners,

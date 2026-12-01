@@ -9,7 +9,7 @@ const results = [];
 const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); };
 for (let i = 0; i < 80 && !(await c.ev(`!!document.getElementById('ready').dataset.loaded`)); i++) await sleep(250);
 await sleep(1500);
-const O = `BRC.overlay`;
+const O = `SB.overlay`;
 const roomSr = `document.querySelector('rs-app').shadowRoot.querySelector('rs-room').shadowRoot`;
 
 // 1. mount + alignment
@@ -22,21 +22,21 @@ r = await c.ev(`(async () => { const t = ${O}.timeline; const initial = t.items.
   const i = Math.min(120, t.items.length - 1); t.list.scrollToIndex(i, { flash: false }); await new Promise(r => setTimeout(r, 300));
   const node = () => t.list.scroller.querySelector('.msg[data-i="' + t.byId.get(id) + '"]'); const id = t.items[i].eventId;
   const off0 = node().getBoundingClientRect().top - t.list.scroller.getBoundingClientRect().top;
-  let room; for (let k = 0; k < 150; k++) { await new Promise(r => setTimeout(r, 200)); room = await BRC.overlay.app.roomInfo(t.roomId); if (room.reachedStart && !BRC.overlay.backfillJob) break; }
+  let room; for (let k = 0; k < 150; k++) { await new Promise(r => setTimeout(r, 200)); room = await SB.overlay.app.roomInfo(t.roomId); if (room.reachedStart && !SB.overlay.backfillJob) break; }
   await new Promise(r => setTimeout(r, 400));
   const off1 = node() ? node().getBoundingClientRect().top - t.list.scroller.getBoundingClientRect().top : null;
-  return { initial, final: t.items.length, complete: room.reachedStart, offsetBefore: Math.round(off0), offsetAfter: off1 === null ? null : Math.round(off1), status: BRC.overlay.historyText.textContent }; })()`);
+  return { initial, final: t.items.length, complete: room.reachedStart, offsetBefore: Math.round(off0), offsetAfter: off1 === null ? null : Math.round(off1), status: SB.overlay.historyText.textContent }; })()`);
 check("opening a chat downloads its full history automatically, keeping the reading position", r.initial < 3000 && r.final === 3000 && r.complete && r.offsetAfter !== null && Math.abs(r.offsetAfter - r.offsetBefore) <= 2, r);
 await c.ev(`${O}.timeline.scrollToLatest(); 1`);
 await sleep(300);
 
 // 1c. native upgrade: rows near the viewport become Reddit's element (fake here); its events reach rs-timeline
 r = await c.ev(`(async () => { const o = ${O}; await new Promise(r => setTimeout(r, 1500)); const sr = o.host.shadowRoot;
-  const done = sr.querySelectorAll('brc-native[data-state=done]'); const rows = [...done].map(s => s.querySelector('rs-timeline-event'));
+  const done = sr.querySelectorAll('sb-native[data-state=done]'); const rows = [...done].map(s => s.querySelector('rs-timeline-event'));
   const last = rows.at(-1); const body = last && last.shadowRoot.querySelector('span').textContent; const expect = o.timeline.items.at(-1).body;
   last.shadowRoot.querySelector('.del').click(); await new Promise(r => setTimeout(r, 100));
   return { native: o.host.dataset.native, upgraded: done.length, queue: o.timeline.nativeQueue.size, lastMatches: body === expect, forwarded: window.__forwarded.at(-1) }; })()`);
-r.lightLeaks = await c.ev(`[...${O}.host.shadowRoot.querySelectorAll('.msg')].filter(m => m.querySelector(':scope > brc-native[data-state=done]')).flatMap(m => [...m.children].filter(x => x.tagName !== 'BRC-NATIVE' && getComputedStyle(x).display !== 'none')).length`);
+r.lightLeaks = await c.ev(`[...${O}.host.shadowRoot.querySelectorAll('.msg')].filter(m => m.querySelector(':scope > sb-native[data-state=done]')).flatMap(m => [...m.children].filter(x => x.tagName !== 'SB-NATIVE' && getComputedStyle(x).display !== 'none')).length`);
 check("native upgrade: visible rows render Reddit's element; its action events are forwarded to rs-timeline", r.native === "ready" && r.upgraded >= 5 && r.lastMatches && r.lightLeaks === 0 && r.forwarded && r.forwarded[0] === "open-delete-message-modal-event", r);
 
 // 1d. jump-to-latest pill: appears when scrolled up, returns to the newest message
@@ -48,7 +48,7 @@ check("jump-to-latest pill shows when scrolled up and returns to the newest mess
 // 1e. Reddit's image preview (fixed, full viewport, inside the message element) isn't confined by our list
 r = await c.ev(`(async () => { const t = ${O}.timeline; const sr = ${O}.host.shadowRoot;
   const i = t.items.map((m, k) => [m, k]).reverse().find(([m]) => m.msgtype === 'm.image')[1]; t.list.scrollToIndex(i, { flash: false });
-  let row = null; for (let k = 0; k < 40 && !row; k++) { await new Promise(r => setTimeout(r, 100)); row = [...sr.querySelectorAll('brc-native[data-state=done] rs-timeline-event')].find(e => e.shadowRoot.querySelector('.pic')); }
+  let row = null; for (let k = 0; k < 40 && !row; k++) { await new Promise(r => setTimeout(r, 100)); row = [...sr.querySelectorAll('sb-native[data-state=done] rs-timeline-event')].find(e => e.shadowRoot.querySelector('.pic')); }
   if (!row) return { noNativeImage: true };
   row.shadowRoot.querySelector('.pic').click(); const p = row.shadowRoot.querySelector('.preview').getBoundingClientRect(); row.shadowRoot.querySelector('.preview').click();
   return { preview: [p.x, p.y, p.width, p.height].map(Math.round), viewport: [innerWidth, innerHeight] }; })()`);
@@ -64,7 +64,7 @@ r = await c.ev(`(async () => { const t = ${O}.timeline; for (let k = 0; k < 100 
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const tops = []; const t0 = performance.now();
     while (performance.now() - t0 < 1800) { await new Promise(r => requestAnimationFrame(r)); const n = node(); if (n) tops.push(n.getBoundingClientRect().top - sc.getBoundingClientRect().top); }
-    out.push({ i,  first: Math.round(tops[0]), maxDrift: Math.round(Math.max(...tops.map(v => Math.abs(v - tops[0])))), upgraded: !!(node() && node().querySelector('brc-native[data-state=done]')) });
+    out.push({ i,  first: Math.round(tops[0]), maxDrift: Math.round(Math.max(...tops.map(v => Math.abs(v - tops[0])))), upgraded: !!(node() && node().querySelector('sb-native[data-state=done]')) });
   }
   return out; })()`);
 check("jumps settle without drift (target stays put while the view renders)", r.every((x) => x.maxDrift <= 2 && x.upgraded), r);
@@ -74,35 +74,35 @@ await sleep(500);
 // 1g. Reddit icons loaded at runtime (mocked background), sanitized, with originals as fallback
 r = await c.ev(`(async () => { await new Promise(r => setTimeout(r, 300)); const sr = ${O}.host.shadowRoot;
   const req = window.__iconRequests[0]; const search = sr.querySelector('svg[data-icon=search]'); const dl = sr.querySelector('svg[data-icon=download]');
-  const close = BRC.ui.icon('close'); const date = sr.querySelector('svg[data-icon=calendar]'); const reply = BRC.ui.icon('reply');
+  const close = SB.ui.icon('close'); const date = sr.querySelector('svg[data-icon=calendar]'); const reply = SB.ui.icon('reply');
   return { asked: !!req && req.urls.length === 1 && req.names.includes('upload') && !req.names.includes('download'),
     searchFromReddit: !!search && search.innerHTML.includes('M2 2h16v16H2z'), downloadFlipped: !!dl && dl.getAttribute('transform') === 'scale(1,-1)',
     closeClean: !/script|onload|javascript|evil|<a/i.test(close.innerHTML) && close.querySelectorAll('path').length >= 3,
     clipIdUnique: (() => { const g = close.querySelector('g[clip-path]'); const id = close.querySelector('clipPath') && close.querySelector('clipPath').id; return !!g && id !== 'a' && g.getAttribute('clip-path') === 'url(#' + id + ')'; })(),
     fallbackStill: reply.getAttribute('stroke') === 'currentColor', calendarOriginal: !!date && date.getAttribute('fill') === 'currentColor',
-    cached: !!JSON.parse(localStorage.getItem('brc:reddit-icons:v1') || 'null') }; })()`);
+    cached: !!JSON.parse(localStorage.getItem('sb:reddit-icons:v1') || 'null') }; })()`);
 check("icons: Reddit's set loaded at runtime and sanitized; originals where missing; cached", Object.values(r).every(Boolean), r);
 
 // 2. items + blocked filter + media
 r = await c.ev(`(() => { const t = ${O}.timeline; const sr = ${O}.host.shadowRoot;
-  return { items: t.items.length, gone: t.items.filter(m => BRC.overlay.app.isBlocked(m.sender)).length, spamVisible: [...sr.querySelectorAll('.msg:not(.gone) .who')].some(w => w.textContent === 't2_spam'),
+  return { items: t.items.length, gone: t.items.filter(m => SB.overlay.app.isBlocked(m.sender)).length, spamVisible: [...sr.querySelectorAll('.msg:not(.gone) .who')].some(w => w.textContent === 't2_spam'),
     mediaImgs: sr.querySelectorAll('.media img').length, mediaSrcOk: [...sr.querySelectorAll('.media img')].every(i => i.src.includes('/mock/_matrix/media/v3/thumbnail/')), chips: sr.querySelectorAll('.chip').length, threadBtns: sr.querySelectorAll('.thread-btn').length }; })()`);
 check("timeline loaded, blocked user hidden, media/reactions/threads rendered", r.items >= 3000 && r.gone > 0 && !r.spamVisible && r.mediaImgs > 0 && r.mediaSrcOk && r.chips > 0 && r.threadBtns >= 0, r);
 await shot("e2e-1-mounted");
 
 // 3. react via quick action on a visible message, then live reconcile
 r = await c.ev(`(async () => { const t = ${O}.timeline; const i = t.items.length - 2; const m = t.items[i];
-  const before = (m.reactions || []).find(x => x.key === BRC.snoomoji.QUICK[0].key);
-  await t.toggleReaction(m, BRC.snoomoji.QUICK[0].key);
+  const before = (m.reactions || []).find(x => x.key === SB.snoomoji.QUICK[0].key);
+  await t.toggleReaction(m, SB.snoomoji.QUICK[0].key);
   const call = window.__apiCalls.at(-1);
   await new Promise(r => setTimeout(r, 2500));
-  const after = (t.items[i].reactions || []).find(x => x.key === BRC.snoomoji.QUICK[0].key);
-  return { call: call && [call.method, call.path.replace(/\\/[^/]+$/, '/<txn>'), call.body && call.body['m.relates_to'].key === BRC.snoomoji.QUICK[0].key, call.auth && call.auth.startsWith('Bearer ')],
+  const after = (t.items[i].reactions || []).find(x => x.key === SB.snoomoji.QUICK[0].key);
+  return { call: call && [call.method, call.path.replace(/\\/[^/]+$/, '/<txn>'), call.body && call.body['m.relates_to'].key === SB.snoomoji.QUICK[0].key, call.auth && call.auth.startsWith('Bearer ')],
     before: before ? before.count : 0, after: after ? after.count : 0, mineAfter: !!(after && after.mine && after.mine !== 'pending') }; })()`);
 check("react: PUT m.reaction sent, live redelivery reconciles with server id", r.call && r.call[0] === "PUT" && r.call[2] && r.call[3] && r.after === r.before + 1 && r.mineAfter, r);
 
 // 4. un-react redacts the reaction event
-r = await c.ev(`(async () => { const t = ${O}.timeline; const i = t.items.length - 2; const m = t.items[i]; const k = BRC.snoomoji.QUICK[0].key;
+r = await c.ev(`(async () => { const t = ${O}.timeline; const i = t.items.length - 2; const m = t.items[i]; const k = SB.snoomoji.QUICK[0].key;
   const mine = m.reactions.find(x => x.key === k).mine; await t.toggleReaction(m, k); const call = window.__apiCalls.at(-1);
   await new Promise(r => setTimeout(r, 2500)); const after = (t.items[i].reactions || []).find(x => x.key === k);
   return { redactedReaction: call.path.includes('/redact/' + encodeURIComponent(mine)), after: after ? after.count : 0 }; })()`);
@@ -129,7 +129,7 @@ await shot("e2e-2-sent");
 // 6. delete own message
 r = await c.ev(`(async () => { window.confirm = () => true; const t = ${O}.timeline; const m = t.items.at(-1);
   await t.deleteMessage(m); const call = window.__apiCalls.at(-1); await new Promise(r => setTimeout(r, 2500));
-  return { call: call.path.includes('/redact/' + encodeURIComponent(m.eventId)), deletedLocal: !!t.items.at(-1).deleted, gone: (await BRC.overlay.app.timeline(t.roomId)).every(x => x.eventId !== m.eventId) }; })()`);
+  return { call: call.path.includes('/redact/' + encodeURIComponent(m.eventId)), deletedLocal: !!t.items.at(-1).deleted, gone: (await SB.overlay.app.timeline(t.roomId)).every(x => x.eventId !== m.eventId) }; })()`);
 check("delete own: redact sent, message removed from view and index", r.call && r.deletedLocal && r.gone, r);
 
 // 7. thread hand-off to Reddit's native thread view, then back
@@ -208,7 +208,7 @@ r = await c.ev(`(() => { const comp = ${roomSr}.querySelector('rs-message-compos
   const dd = comp.shadowRoot.querySelector('.dd').getBoundingClientRect(); const hit = sr.elementFromPoint(dd.x + dd.width / 2, dd.y + dd.height / 2);
   const mid = sr.elementFromPoint(tl.x + tl.width * 0.75, tl.y + tl.height / 2);
   comp.shadowRoot.getElementById('gif').click(); return { hitTag: hit && hit.tagName.toLowerCase(), mid: mid && mid.id }; })()`);
-check("overlay covers the list; Reddit dropdowns render above it", r.hitTag === "rs-message-composer" && r.mid === "better-reddit-chat-overlay", r);
+check("overlay covers the list; Reddit dropdowns render above it", r.hitTag === "rs-message-composer" && r.mid === "scrollback-for-reddit-overlay", r);
 
 // 13. shortcuts: each opens its panel; a second Ctrl+F in the search box goes to the browser
 const key = async (code, k, modifiers, vk) => {
@@ -239,13 +239,13 @@ check("shortcuts open their panels (one at a time); a second Ctrl+F in the searc
 // 13b. settings + notifications: only new messages from others, only while unfocused, text only with preview on
 r = await c.ev(`(async () => { const o = ${O}; const calls = []; const RealN = window.Notification; const hasFocus = document.hasFocus;
   window.Notification = class { constructor(t, opt) { calls.push([t, opt.body]); } close() {} }; window.Notification.permission = 'granted';
-  localStorage.setItem('brc:notify', 'on'); const mk = (id, extra = {}) => ({ eventId: id, roomId: o.roomId, sender: '@t2_zed:reddit.com', ts: Date.now(), body: 'hello ' + id, msgtype: 'm.text', ...extra });
+  localStorage.setItem('sb:notify', 'on'); const mk = (id, extra = {}) => ({ eventId: id, roomId: o.roomId, sender: '@t2_zed:reddit.com', ts: Date.now(), body: 'hello ' + id, msgtype: 'm.text', ...extra });
   document.hasFocus = () => true; o.notifyNew([mk('$n0')]); const focused = calls.length;
   document.hasFocus = () => false; o.notifyNew([mk('$n1'), mk('$n2', { sender: o.app.selfUserId() }), mk('$n3', { ts: 5 })]); const unfocused = calls.length - focused;
   o.notifyNew([mk('$n1')]); const dup = calls.length - focused - unfocused;
   o.notifyPreview = false; o.notifyNew([mk('$n4')]); const hidden = calls.at(-1);
   o.toggleSettings(); const open = !o.settingsPop.hidden; o.toggleSettings();
-  window.Notification = RealN; document.hasFocus = hasFocus; localStorage.removeItem('brc:notify'); localStorage.removeItem('brc:notify-preview');
+  window.Notification = RealN; document.hasFocus = hasFocus; localStorage.removeItem('sb:notify'); localStorage.removeItem('sb:notify-preview');
   return { focused, unfocused, dup, first: calls[0], hidden, open, shut: o.settingsPop.hidden }; })()`);
 check("notifications: new messages from others only, only when unfocused; text hidden with preview off; settings popover opens",
   r.focused === 0 && r.unfocused === 1 && r.dup === 0 && /hello \$n1/.test(r.first[1]) && r.hidden[1] === "New message" && r.open && r.shut, r);
@@ -259,7 +259,7 @@ r = await c.ev(`(async () => { const o = ${O}, an = o.analytics; const sections 
   const hits = [...svgs[0].querySelectorAll('rect.hit')].filter(h => !/: 0 items/.test(h.getAttribute('aria-label'))); const hit = hits[Math.floor(hits.length / 2)];
   const orig = an.opts.onPickTime; let got = null; an.opts.onPickTime = (ts) => { got = ts; orig(ts); };
   hit.dispatchEvent(new MouseEvent('click', { bubbles: true })); an.opts.onPickTime = orig;
-  await new Promise(r => setTimeout(r, 800)); const t = o.timeline, i = BRC.firstIndexAtOrAfter(t.items, got);
+  await new Promise(r => setTimeout(r, 800)); const t = o.timeline, i = SB.firstIndexAtOrAfter(t.items, got);
   const node = t.list.scroller.querySelector('.msg[data-i="' + i + '"]'); const sr = t.list.scroller.getBoundingClientRect(); const nr = node && node.getBoundingClientRect();
   return { sections, bars, cells, people, subs, hidden: o.analyticsPanel.hidden, picked: !!got, inView: !!nr && nr.bottom > sr.top && nr.top < sr.bottom }; })()`);
 check("analytics: eight charts with data; clicking a bucket closes it and scrolls the timeline there", r.sections === 8 && r.subs === 4 && r.bars > 10 && r.cells === 168 && r.people >= 2 && r.hidden && r.picked && r.inView, r);
@@ -275,9 +275,9 @@ check("daylight: two windows over the heatmap grid; a manual location moves them
 
 // 14c. precise location (Settings) feeds the daylight windows and Analytics still renders
 r = await c.ev(`(async () => { const o = ${O}, an = o.analytics; const xs = () => [...an.body.querySelectorAll('.sunwin')].map(g => Math.round(g.querySelector('rect').getBBox().x));
-  const before = xs(); localStorage.setItem('brc:precise', 'on'); localStorage.setItem('brc:precise-loc', '35.68,139.69');
+  const before = xs(); localStorage.setItem('sb:precise', 'on'); localStorage.setItem('sb:precise-loc', '35.68,139.69');
   o.toggleAnalytics(); await new Promise(r => setTimeout(r, 500)); const after = xs(); const note = an.body.textContent; const tip = an.body.querySelector('.sunwin') ? an.body.querySelector('.sunwin').textContent : '';
-  const on = o.preciseOn; localStorage.removeItem('brc:precise'); localStorage.removeItem('brc:precise-loc'); o.closeAnalytics();
+  const on = o.preciseOn; localStorage.removeItem('sb:precise'); localStorage.removeItem('sb:precise-loc'); o.closeAnalytics();
   return { before, after, on, shown: /precise location 35\.68, 139\.69/.test(note) }; })()`);
 check("precise location: Analytics still renders, uses it for the daylight windows", r.on && r.shown && r.after.length === 2 && r.after.join() !== r.before.join(), r);
 
@@ -370,7 +370,7 @@ check("reaction picker on the last row stays inside the list, above the row", r.
 r = await c.ev(`(async () => { const o = ${O}, sr = o.host.shadowRoot, held = window.__leakHeld;
   const wait = (ms) => new Promise(r => setTimeout(r, ms)); await wait(800);
   const before = { held: held.size, connected: sr.querySelectorAll('rs-timeline-event').length };
-  for (let k = 0; k < 20; k++) { for (const s of sr.querySelectorAll('brc-native[data-state=done]')) { const n = s.cloneNode(false); delete n.dataset.state; s.replaceWith(n); } await wait(20); }
+  for (let k = 0; k < 20; k++) { for (const s of sr.querySelectorAll('sb-native[data-state=done]')) { const n = s.cloneNode(false); delete n.dataset.state; s.replaceWith(n); } await wait(20); }
   await wait(1200);
   const afterChurn = { held: held.size, connected: sr.querySelectorAll('rs-timeline-event').length };
   const tl = o.host.previousSibling;

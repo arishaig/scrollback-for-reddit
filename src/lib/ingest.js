@@ -1,6 +1,6 @@
 // Moves events into the extension index: from Reddit's local cache, and from
 // the history API (backfill).
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   const PAGE = 100;
@@ -8,23 +8,23 @@
   async function ingestEvents(store, roomId, events, state) {
     const records = [], raws = [];
     for (const ev of events) {
-      const rec = BRC.normalizeEvent(ev, roomId) || BRC.normalizeSystemEvent(ev, roomId);
+      const rec = SB.normalizeEvent(ev, roomId) || SB.normalizeSystemEvent(ev, roomId);
       if (rec) { records.push(rec); raws.push(ev); }
     }
-    const removed = BRC.redactedIds(events);
+    const removed = SB.redactedIds(events);
     await store.putMessages(records, removed, raws);
     const all = [...(state || []), ...events];
-    const users = BRC.memberNames(all.filter((e) => e && e.type === "m.room.member"));
+    const users = SB.memberNames(all.filter((e) => e && e.type === "m.room.member"));
     if (users.length) await store.putUsers(users);
-    const name = BRC.roomName(state);
-    const chatType = BRC.chatTypeOf(all);
+    const name = SB.roomName(state);
+    const chatType = SB.chatTypeOf(all);
     if (name || chatType) await store.updateRoom(roomId, { ...(name ? { name } : {}), ...(chatType ? { chatType } : {}) });
     return records.filter((r) => r.kind !== "system").length;
   }
 
   // Copies everything Reddit has cached locally into the index. Read-only on Reddit's side.
   async function ingestRedditCache(store, { idb, onProgress } = {}) {
-    const rs = BRC.redditStore;
+    const rs = SB.redditStore;
     const roomIds = (await rs.listRoomIds(idb)) || [];
     let total = 0;
     for (let i = 0; i < roomIds.length; i++) {
@@ -81,17 +81,17 @@
     // at all when the caller can't tell.
     let grew = false;
     for (;;) {
-      if (signal && signal.aborted) throw new BRC.ApiError("Cancelled", "aborted");
-      const page = await BRC.api.events(roomId, eventsParams(anchor), reqOpts);
+      if (signal && signal.aborted) throw new SB.ApiError("Cancelled", "aborted");
+      const page = await SB.api.events(roomId, eventsParams(anchor), reqOpts);
       const events = Array.isArray(page.events) ? page.events : [];
       await ingestEvents(store, roomId, events, Array.isArray(page.state) ? page.state : []);
       pages++;
       fetched += events.length;
-      if (!grew) grew = events.length > 0 && (!opts.isKnown || events.some((ev) => { const rec = BRC.normalizeEvent(ev, roomId); return rec && !opts.isKnown(rec.eventId); }));
+      if (!grew) grew = events.length > 0 && (!opts.isKnown || events.some((ev) => { const rec = SB.normalizeEvent(ev, roomId); return rec && !opts.isKnown(rec.eventId); }));
 
       let min, max;
       for (const ev of events) {
-        const { mainSeq } = BRC.parseSeqId(ev && ev.seq_id);
+        const { mainSeq } = SB.parseSeqId(ev && ev.seq_id);
         if (mainSeq === undefined) continue;
         if (min === undefined || mainSeq < min) min = mainSeq;
         if (max === undefined || mainSeq > max) max = mainSeq;
@@ -129,7 +129,7 @@
       if (onProgress) onProgress({ pages, fetched, oldestSeq: next, reachedStart: complete });
       if (next === undefined) return { pages, fetched, grew, reachedStart: complete };
       anchor = next;
-      await BRC.sleep(delayMs, signal);
+      await SB.sleep(delayMs, signal);
     }
   }
 
@@ -160,10 +160,10 @@
     for (const root of roots) {
       let anchor;
       for (;;) {
-        if (signal && signal.aborted) throw new BRC.ApiError("Cancelled", "aborted");
-        if (requests++) await BRC.sleep(delayMs, signal);
+        if (signal && signal.aborted) throw new SB.ApiError("Cancelled", "aborted");
+        if (requests++) await SB.sleep(delayMs, signal);
         const params = anchor === undefined ? { dir: "b", before: String(PAGE) } : { seq: String(anchor), before: String(PAGE - 1) };
-        const page = await BRC.api.events(roomId, { parent: String(root.mainSeq), ...params, include: "timeline,state" }, reqOpts);
+        const page = await SB.api.events(roomId, { parent: String(root.mainSeq), ...params, include: "timeline,state" }, reqOpts);
         const events = Array.isArray(page.events) ? page.events : [];
         await ingestEvents(store, roomId, events, Array.isArray(page.state) ? page.state : []);
         fetched += events.length;
@@ -184,6 +184,6 @@
     return { threads, fetched };
   }
 
-  Object.assign(BRC, { backfillThreads, ingestEvents, ingestRedditCache, backfillRoom, eventsParams, addInterval, isComplete });
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { backfillThreads, ingestEvents, ingestRedditCache, backfillRoom, eventsParams, addInterval, isComplete });
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));

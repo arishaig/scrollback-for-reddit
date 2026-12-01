@@ -2,7 +2,7 @@
 // native message list is. This is the only file that knows Reddit's tag names
 // (see docs/FINDINGS.md, "Room view and live data"). If anything is missing,
 // it reports `ok: false` and the overlay steps aside.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   function findRoomParts() {
@@ -42,7 +42,7 @@
 
     check() {
       const parts = findRoomParts();
-      const roomId = BRC.currentRoomIdFromPath ? BRC.currentRoomIdFromPath() : null;
+      const roomId = SB.currentRoomIdFromPath ? SB.currentRoomIdFromPath() : null;
       let next = { ok: false, roomId };
       if (parts && parts.timeline && roomId) {
         const threadOpen = !!(parts.thread && parts.thread.getBoundingClientRect().width > 0);
@@ -53,7 +53,7 @@
           next = { ok: false, roomId, timeline: parts.timeline, reason: threadOpen ? "thread" : "hidden" };
         }
       }
-      if (next.timeline && BRC.overlay && BRC.overlay.host.previousSibling !== next.timeline) next.detached = true;
+      if (next.timeline && SB.overlay && SB.overlay.host.previousSibling !== next.timeline) next.detached = true;
       const prev = this.state;
       const same = !next.detached && prev.ok === next.ok && prev.roomId === next.roomId && prev.timeline === next.timeline &&
         (!next.rect || (prev.rect && prev.rect.x === next.rect.x && prev.rect.y === next.rect.y && prev.rect.w === next.rect.w && prev.rect.h === next.rect.h));
@@ -76,5 +76,5 @@
     if (list && timeline.style.visibility) timeline.style.visibility = ""; // undo older versions' whole-element hiding
   }
 
-  Object.assign(BRC, { findRoomParts, RoomTracker, setNativeHidden });
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { findRoomParts, RoomTracker, setNativeHidden });
+})(globalThis.SB || (globalThis.SB = {}));

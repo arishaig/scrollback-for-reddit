@@ -200,7 +200,7 @@ thread counts and deletions.
   **nothing**; the app mirrors its route into the URL itself.
 - To navigate, call `<rs-history>.navigate(path)` from the **page** JS world.
   The extension does this through `src/page/bridge.js` (`"world": "MAIN"`),
-  which listens for a `brc:navigate` CustomEvent carrying a string path. It
+  which listens for a `sb:navigate` CustomEvent carrying a string path. It
   causes no page reload.
 
 **Routes** (from `rs-app`'s router): `/`, `/rooms`, `/room/create`,

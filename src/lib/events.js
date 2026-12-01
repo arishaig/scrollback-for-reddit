@@ -1,6 +1,6 @@
 // Turns raw Reddit/Matrix events into index records. See docs/FINDINGS.md for
 // the seq_id format and event shapes.
-(function (BRC) {
+(function (SB) {
   "use strict";
 
   // Reddit seq_id: main timeline "<n>", scoped "<letter><n>", thread "<parent>.<n>".
@@ -218,6 +218,6 @@
     return undefined;
   }
 
-  Object.assign(BRC, { parseSeqId, mediaKind, normalizeEvent, normalizeSystemEvent, systemVisible, chatTypeOf, redactedIds, memberNames, roomName, eventSignature, hiddenUserIds });
-  if (typeof module !== "undefined") module.exports = BRC;
-})(globalThis.BRC || (globalThis.BRC = {}));
+  Object.assign(SB, { parseSeqId, mediaKind, normalizeEvent, normalizeSystemEvent, systemVisible, chatTypeOf, redactedIds, memberNames, roomName, eventSignature, hiddenUserIds });
+  if (typeof module !== "undefined") module.exports = SB;
+})(globalThis.SB || (globalThis.SB = {}));
