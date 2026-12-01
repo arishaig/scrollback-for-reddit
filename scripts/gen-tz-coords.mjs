@@ -1,15 +1,16 @@
 // Generates src/lib/tz-coords.js: IANA time zone -> [lat, lon] of the zone's representative
 // city, used to estimate sunrise/sunset without asking for the user's location.
 //
-// Source: the tz database shipped with the OS (/usr/share/zoneinfo): zone1970.tab and
+// Source: a pinned copy of the IANA tz database in scripts/tzdata/ (public domain; release in
+// its tzdata.zi header): zone1970.tab and
 // zone.tab give ISO 6709 coordinates per zone; tzdata.zi's "L target alias" lines map legacy
 // names (Asia/Calcutta, US/Eastern…) to them, since browsers may report either.
 //
-// usage: node scripts/gen-tz-coords.mjs [zoneinfo-dir]
+// usage: node scripts/gen-tz-coords.mjs [dir with zone1970.tab, zone.tab, tzdata.zi]
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const dir = process.argv[2] || "/usr/share/zoneinfo";
+const dir = process.argv[2] || fileURLToPath(new URL("./tzdata", import.meta.url));
 const out = fileURLToPath(new URL("../src/lib/tz-coords.js", import.meta.url));
 
 // ISO 6709: ±DDMM[SS]±DDDMM[SS]

@@ -99,7 +99,7 @@ Store listings are planned. Until then, build and load it yourself:
 npm run package
 ```
 
-This writes `dist/scrollback-for-reddit-<version>-chrome.zip`,
+See [BUILD.md](BUILD.md) for details. This writes `dist/scrollback-for-reddit-<version>-chrome.zip`,
 `dist/scrollback-for-reddit-<version>-firefox.zip` and an unpacked
 `dist/firefox/`.
 
